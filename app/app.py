@@ -243,8 +243,8 @@ def branches_info(conn=Depends(get_conn)):
             finally:
                 parent_conn.close()
             out["diff"] = branch_view.schema_diff(parent_snapshot, branch_view.read_snapshot(conn))
-        except Exception as e:  # noqa: BLE001
-            out["diff_error"] = f"{type(e).__name__}: this app cannot read the schema of {out['parent']}"
+        except Exception:  # noqa: BLE001 - parent may be unreachable or lack a role for this app
+            out["diff_error"] = f"Comparison not available (this app cannot read {out['parent']})."
     return out
 
 

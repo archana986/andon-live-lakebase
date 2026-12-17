@@ -191,6 +191,8 @@ Because anything with `CAN_MANAGE` on `andon-live` could also alter or unprotect
 
 Create the CI service principal with OAuth M2M and save its values in the repository secrets `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID` and `DATABRICKS_CLIENT_SECRET`. Never put them in the repo. Forks have no secrets, so the workflow skips with a note and stays green.
 
+**IP access lists:** If your workspace enforces an IP access list, GitHub-hosted `ubuntu-latest` runners use dynamic egress IPs that the workspace will reject (`PermissionDenied: Source IP address ... is blocked by Databricks IP ACL`). Use a self-hosted runner on an allowed network or allowlist the runner's egress IPs; without repository secrets, the workflow skips and stays green.
+
 ### Cleanup for CI
 
 When you no longer need the pull-request dry run:

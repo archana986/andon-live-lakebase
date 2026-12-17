@@ -376,7 +376,7 @@ def test_branches_api_explains_when_the_parent_cannot_be_read(branch_client):
                            connect_error=PermissionError("no CONNECT on production"))
     body = client.get("/api/branches").json()
     assert body["diff"] is None
-    assert body["diff_error"].startswith("PermissionError: this app cannot read the schema of production")
+    assert body["diff_error"] == "Comparison not available (this app cannot read production)."
 
 
 def test_branches_api_explains_when_the_parent_is_unknown(branch_client):
