@@ -34,6 +34,7 @@ def _load_module(name: str, rel_path: str):
         ("https://github.com/org/andon-live-lakebase.git", "https://github.com/org/andon-live-lakebase"),
         ("https://GitHub.com/org/andon-live-lakebase/", "https://github.com/org/andon-live-lakebase"),
         ("git@github.com:org/andon-live-lakebase.git", "https://github.com/org/andon-live-lakebase"),
+        ("https://user:example@github.com/org/andon-live-lakebase.git", "https://github.com/org/andon-live-lakebase"),
         ("", ""),
     ],
 )

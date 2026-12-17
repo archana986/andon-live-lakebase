@@ -165,6 +165,7 @@ def normalize_repo_url(url: Optional[str]) -> str:
     if "://" in s:
         scheme, rest = s.split("://", 1)
         host, *tail = rest.split("/", 1)
+        host = host.split("@")[-1]  # never keep a username or token that was embedded in the URL
         s = f"{scheme.lower()}://{host.lower()}" + (f"/{tail[0]}" if tail else "")
     return s
 
