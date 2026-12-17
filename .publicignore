@@ -1,0 +1,6 @@
+# Paths that the public export skips. The private working copy keeps them.
+# A new public repo is built from `git ls-files` minus these paths (see scripts/scan_private.sh).
+private/
+.venv/
+.pytest_cache/
+.databricks/

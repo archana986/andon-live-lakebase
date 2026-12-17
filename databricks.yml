@@ -1,0 +1,96 @@
+# Andon Live: Lakebase branching demo bundle.
+#
+# The workspace host is NOT set here. It comes from the Databricks CLI profile
+# (for example: databricks bundle validate -t dev -p <profile>).
+#
+# Targets:
+#   dev  (default) -> app andon-live-dev, bound to the Lakebase dev branch
+#   prod           -> app andon-live, bound to the Lakebase production branch
+#
+# Deploying prod prints two warnings, "'jobs' already has permissions set" and
+# "'postgres_projects' already has permissions set", for the deployer service
+# principal. They are expected. The top-level `permissions` below (CAN_VIEW on
+# the bundle files) also applies to the job and the project, and those two
+# resources keep their own, explicit entries on purpose: CAN_MANAGE_RUN on the
+# migrate job and CAN_USE on the project. The deployed permissions are the
+# explicit ones. Do not remove the explicit entries to silence the warning.
+
+bundle:
+  name: andon-live
+  # postgres_snapshot_schedules and genie_spaces need the direct engine.
+  engine: direct
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: >-
+      Required. Unity Catalog catalog that holds the source andon_demo schema.
+      Set it with --var catalog=<your_catalog> or BUNDLE_VAR_catalog. There is no default.
+  project_id:
+    description: Lakebase project id.
+    default: andon-live
+  postgres_branch:
+    description: Full resource name of the Lakebase branch the app binds to.
+    default: projects/andon-live/branches/dev
+  postgres_database:
+    description: Full resource name of the Lakebase database the app binds to.
+    default: projects/andon-live/branches/dev/databases/andon
+  app_name:
+    description: Name of the Databricks App. Dev and prod each get their own app.
+    default: andon-live-dev
+  branch_id:
+    description: Branch id the migrate and seed jobs target by default.
+    default: dev
+  job_suffix:
+    description: Suffix for job names. The dev target sets -dev, prod leaves it empty.
+    default: ""
+  deployer_sp:
+    description: >-
+      Application (client) ID of the andon-live-deployer service principal.
+      Used by the prod target only, so it is empty by default. Supply it for
+      prod with BUNDLE_VAR_deployer_sp or the git-ignored file
+      .databricks/bundle/prod/variable-overrides.json. A prod deploy with it
+      empty is rejected by the API.
+    default: ""
+
+targets:
+  dev:
+    default: true
+    # No `mode: development` on purpose. That mode puts "[dev <user>]" in front
+    # of every job name and app name, which would show a username on screen and
+    # rename the app. Names are explicit instead (see job_suffix).
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      postgres_branch: projects/andon-live/branches/dev
+      postgres_database: projects/andon-live/branches/dev/databases/andon
+      job_suffix: "-dev"
+      app_name: andon-live-dev
+
+  prod:
+    mode: production
+    workspace:
+      # Resolved at deploy time from the signed-in user; nothing is hard-coded.
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      postgres_branch: projects/andon-live/branches/production
+      postgres_database: projects/andon-live/branches/production/databases/andon
+      branch_id: production
+      app_name: andon-live
+      # Resolved by name at deploy time, so a deploy from the workspace UI works
+      # too (it can't read the git-ignored overrides file). BUNDLE_VAR_deployer_sp still wins.
+      deployer_sp:
+        lookup:
+          service_principal: andon-live-deployer
+    # No target-level run_as: bundles reject it when the bundle holds an app
+    # ("apps do not support a setting a run_as user that is different from the
+    # owner"). The production migrate job sets its own run_as instead, in
+    # resources/jobs.yml.
+    # Lets the service principal read the deployed notebooks.
+    permissions:
+      - level: CAN_MANAGE
+        user_name: ${workspace.current_user.userName}
+      - level: CAN_VIEW
+        service_principal_name: ${var.deployer_sp}

@@ -1,0 +1,10 @@
+# Local test dependencies. The app's own dependencies are in app/requirements.txt.
+pytest
+pyyaml
+nbformat
+fastapi
+httpx
+uvicorn
+psycopg[binary,pool]
+psycopg-pool>=3.2
+databricks-sdk>=0.170.0

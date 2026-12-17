@@ -1,0 +1,88 @@
+# Jobs for schema changes and demo data.
+#
+# migrate: applies migrations/*.sql to ONE named branch. Declared for both
+#          targets. In the prod target it runs as the deployer service
+#          principal (run_as on the job, prod target below), and refuses the production branch
+#          unless the run passes confirm_prod=yes
+#          AND is the deployer service principal (looked up by name inside
+#          the notebook, not passed as a parameter).
+# seed:    fills andon.line_stops with demo stops. Declared in the dev target
+#          only. The one-time production seed is a labelled bootstrap run
+#          (databricks jobs submit) made by a person, and is logged in
+#          docs/SETUP.md.
+#
+# Both run on serverless compute: no cluster is declared.
+#
+# Names carry no username prefix (the dev target does not use development
+# mode). The prod deploy prints two expected warnings for the deployer service
+# principal: "'jobs' already has permissions set" and the same for
+# postgres_projects. The job keeps its own explicit CAN_MANAGE_RUN entry on
+# purpose. See databricks.yml.
+
+resources:
+  jobs:
+    migrate:
+      name: andon-live-migrate${var.job_suffix}
+      description: Apply SQL migrations to one named Lakebase branch.
+      max_concurrent_runs: 1
+      parameters:
+        - name: branch
+          default: ${var.branch_id}
+        - name: mode
+          default: apply
+        - name: confirm_prod
+          default: ""
+        - name: owner_member
+          default: ""
+      tasks:
+        - task_key: migrate
+          notebook_task:
+            notebook_path: ../notebooks/migrate.ipynb
+
+    # Forkers only: creates the andon_demo source schema with synthetic data (F6).
+    # Run it once before the seed. A table that already has rows is kept unless overwrite=yes.
+    create-source-data:
+      name: andon-live-create-source-data${var.job_suffix}
+      description: Create the andon_demo source schema with synthetic data (idempotent; keeps non-empty tables).
+      max_concurrent_runs: 1
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: overwrite
+          default: "no"
+      tasks:
+        - task_key: create_source_data
+          notebook_task:
+            notebook_path: ../notebooks/00_create_source_data.ipynb
+
+targets:
+  dev:
+    resources:
+      jobs:
+        seed:
+          name: andon-live-seed-dev
+          description: Seed demo line stops into a Lakebase branch (dev by default).
+          max_concurrent_runs: 1
+          parameters:
+            - name: branch
+              default: ${var.branch_id}
+            - name: confirm_prod
+              default: ""
+            - name: catalog
+              default: ${var.catalog}
+          tasks:
+            - task_key: seed
+              notebook_task:
+                notebook_path: ../notebooks/seed.ipynb
+
+  prod:
+    resources:
+      jobs:
+        migrate:
+          # Production migrations run as the deployer service principal, never
+          # as a person. Set on the job, not on the target: see databricks.yml.
+          run_as:
+            service_principal_name: ${var.deployer_sp}
+          permissions:
+            - level: CAN_MANAGE_RUN
+              service_principal_name: ${var.deployer_sp}

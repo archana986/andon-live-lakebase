@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Andon Live: Board</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-page="board">
+  <main>
+    <div id="banner" class="banner hide" role="status"></div>
+    <div id="status" class="status err" role="status" aria-live="polite"></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="asof" id="asof"></div>
+    <div id="cards" class="lines"></div>
+  </main>
+  <script src="/static/shell.js"></script>
+  <script>
+    const { esc, icon } = Andon;
+    let stationNames = {}, stationLines = {}, reasonNames = {}, reasonCats = {}, namesLoaded = false;
+    let lines = [], skewMs = 0, lastGood = null, lastHtml = "", seen = null;
+    const status = text => document.getElementById("status").textContent = text || "";
+
+    // One board card per open stop. Genie Code edits this block live.
+    function renderCard(s) {
+      const mins = Math.max(0, Math.floor((Date.now() + skewMs - new Date(s.raised_at).getTime()) / 60000));
+      const target = Andon.targetMinutes();
+      const acked = Boolean(s.acknowledged_at);
+      const old = mins > target && !acked;
+      const pct = Math.min(100, Math.round(mins / target * 100));
+      const label = acked ? "Acknowledged" : old ? "Overdue" : "Open";
+      return `<div class="card${acked ? " acked" : ""}${old ? " old" : ""}${s.isNew ? " new" : ""}">
+        <div class="bar"></div>
+        <div class="body">
+          <div class="top-row"><span class="pill">${label}</span><span class="id">#${esc(s.stop_id)}</span></div>
+          <div class="station">${esc(stationNames[s.station_id] || s.station_id)}</div>
+          <div class="reason"><span class="ico">${icon(Andon.reasonIcon(s.reason_code, reasonCats[s.reason_code]))}</span>${esc(reasonNames[s.reason_code] || s.reason_code)}</div>
+          <div class="meta">Raised ${Andon.plantTime(s.raised_at)} by ${esc(s.raised_by)}</div>
+          ${acked ? `<div class="ackline">${icon("check")}Acknowledged by ${esc(s.acknowledged_by)} at ${Andon.plantTime(s.acknowledged_at)}</div>` : ""}
+        </div>
+        <div class="side">
+          <div class="ring" style="--p:${pct}"><div><b>${mins}</b><span>min</span></div></div>
+          <div class="actions"><button class="btn btn-close close" data-id="${esc(s.stop_id)}">Close</button></div>
+        </div>
+      </div>`;
+    }
+
+    async function loadNames() {
+      const [st, rs] = await Promise.all([fetch("/api/stations"), fetch("/api/reasons")]);
+      if (!st.ok || !rs.ok) throw new Error("names unavailable");
+      (await st.json()).forEach(r => { stationNames[r.station_id] = r.station_name; stationLines[r.station_id] = r.line; });
+      (await rs.json()).forEach(r => { reasonNames[r.reason_code] = r.reason_desc; reasonCats[r.reason_code] = r.category; });
+      lines = [...new Set(Object.values(stationLines))].sort();
+      namesLoaded = true;
+    }
+
+    function renderKpis(sum, stops) {
+      const target = Andon.targetMinutes();
+      const open = sum ? sum.open : stops.length;
+      const kpi = (cls, label, value, sub) => `<div class="kpi ${cls}"><div class="l">${label}</div><div class="v">${value}</div><div class="s">${sub}</div></div>`;
+      let oldest;
+      if (!sum) oldest = kpi("", "Oldest open", "n/a", "summary unavailable");
+      else if (!sum.open) oldest = kpi("ok", "Oldest open", "0<small> min</small>", `nothing waiting &middot; target ${sum.target_minutes} min`);
+      else {
+        const over = sum.oldest_open_minutes - sum.target_minutes;
+        const where = esc(stationNames[sum.oldest_open_station_id] || sum.oldest_open_station_id || "");
+        oldest = kpi(over > 0 ? "warn" : "", "Oldest open", `${sum.oldest_open_minutes}<small> min</small>`,
+          `${where} &middot; target ${sum.target_minutes} min${over > 0 ? `, ${over} over` : ""}`);
+      }
+      document.getElementById("kpis").innerHTML =
+        kpi(open ? "alarm" : "ok", "Open stops", open, "now &middot; all lines") + oldest +
+        kpi("", "Acknowledged", sum ? sum.acknowledged : "n/a", "of open stops") +
+        kpi("ok", "Closed this shift", sum ? sum.closed_this_shift : "n/a", sum ? `since ${Andon.plantTime(sum.shift_started_at)} &middot; shift ${esc(sum.shift)}` : "summary unavailable");
+      document.getElementById("asof").textContent = sum
+        ? `KPIs computed ${Andon.plantTime(sum.computed_at, true)} from andon.line_stops \u00b7 /api/summary`
+        : "KPIs unavailable: /api/summary did not answer";
+    }
+
+    function renderLines(stops) {
+      if (!stops.length) return `<div class="empty">${icon("check")}All lines running &middot; no open stops</div>`;
+      const names = [...lines];
+      stops.forEach(s => { const l = stationLines[s.station_id] || "Other stations"; if (!names.includes(l)) names.push(l); });
+      return names.map(l => {
+        const mine = stops.filter(s => (stationLines[s.station_id] || "Other stations") === l)
+          .sort((a, b) => new Date(a.raised_at) - new Date(b.raised_at));  // oldest first
+        const red = mine.some(s => !s.acknowledged_at);
+        return `<section><div class="lineh"><span class="lamp${red ? " red" : ""}"></span><h3>${esc(l)}</h3><span class="n">${mine.length} open</span></div>
+          <div class="cards">${mine.length ? mine.map(renderCard).join("") : ""}</div></section>`;
+      }).join("");
+    }
+
+    function showLoading() {
+      document.getElementById("cards").innerHTML = ["", ""].map(() =>
+        '<section><div class="lineh"><span class="lamp"></span><h3>Loading</h3></div><div class="cards"><div class="skel"></div><div class="skel"></div></div></section>').join("");
+    }
+
+    async function refresh() {
+      if (!namesLoaded) await loadNames().catch(() => {});  // names are a nicety: fall back to ids
+      const [res, sumRes] = await Promise.all([fetch("/api/stops"), fetch("/api/summary")]);
+      if (!res.ok) throw new Error("Board unavailable: " + res.status);
+      const stops = await res.json();
+      const sum = sumRes.ok ? await sumRes.json() : null;
+      if (sum) skewMs = new Date(sum.computed_at).getTime() - Date.now();  // card ages follow the database clock
+      status();
+      const first = seen === null;
+      if (first) seen = new Set();
+      stops.forEach(s => { s.isNew = !first && !seen.has(s.stop_id); seen.add(s.stop_id); });
+      renderKpis(sum, stops);
+      const html = renderLines(stops);
+      if (html !== lastHtml) { document.getElementById("cards").innerHTML = html; lastHtml = html; }
+      document.title = `${stops.length} open \u00b7 Andon Live: Board`;
+      lastGood = Date.now();
+      document.getElementById("banner").classList.add("hide");
+      Andon.markFresh(true);
+    }
+
+    function offline() {
+      Andon.markFresh(false);
+      const b = document.getElementById("banner");
+      b.innerHTML = icon("alert") + "Board offline, retrying every 2 s." + (lastGood ? ` Showing the last good data from ${Andon.plantTime(lastGood, true)}.` : "");
+      b.classList.remove("hide");
+    }
+
+    document.getElementById("cards").addEventListener("click", async e => {
+      const b = e.target.closest("button.close");
+      if (!b) return;
+      b.disabled = true;
+      const res = await fetch(`/api/stops/${encodeURIComponent(b.dataset.id)}/close`, { method: "POST" });
+      if (!res.ok) status("Could not close the stop: " + ((await res.json()).detail || res.statusText));
+      refresh().catch(offline);
+    });
+
+    (async () => {
+      Andon.setRight("Board refreshes every <b>2 s</b>");
+      showLoading();
+      await Andon.ready;
+      await refresh().catch(offline);
+      setInterval(() => refresh().catch(offline), 2000);
+    })().catch(err => status("Error: " + err));
+  </script>
+</body>
+</html>

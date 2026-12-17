@@ -1,0 +1,6 @@
+command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+env:
+  # The compute of the Lakebase branch this app is bound to (the postgres
+  # resource in resources/app.yml). The branch is derived from it.
+  - name: LAKEBASE_ENDPOINT
+    valueFrom: postgres

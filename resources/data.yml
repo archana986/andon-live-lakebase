@@ -1,0 +1,48 @@
+# Reference data synced into Lakebase, and the Unity Catalog schema that holds it.
+#
+# Everything is under the prod target: the synced tables land on the production
+# branch, and dev inherits them when it is created or reset from production
+# (branches copy data at creation time). The source schema andon_demo is only
+# read, never altered. SNAPSHOT mode needs no change data feed on the sources.
+#
+# The synced tables appear in Postgres as <uc_schema>.<table>, so the app reads
+# andon_live.dim_station_synced and andon_live.dim_reason_code_synced. They are
+# read-only and owned by a system role. Grants to the app roles are a labelled
+# bootstrap step run by a person (see docs/SETUP.md).
+#
+# Beta: postgres_synced_tables. In-place definition changes are not supported
+# (delete and recreate).
+
+targets:
+  prod:
+    resources:
+      schemas:
+        andon_live:
+          catalog_name: ${var.catalog}
+          name: andon_live
+          comment: Andon Live synced reference data (Lakebase synced tables and their pipeline storage).
+
+      postgres_synced_tables:
+        dim_station_synced:
+          synced_table_id: ${var.catalog}.andon_live.dim_station_synced
+          source_table_full_name: ${var.catalog}.andon_demo.dim_station
+          branch: projects/andon-live/branches/production
+          postgres_database: andon
+          primary_key_columns: [station_id]
+          scheduling_policy: SNAPSHOT
+          create_database_objects_if_missing: true
+          new_pipeline_spec:
+            storage_catalog: ${var.catalog}
+            storage_schema: andon_live
+
+        dim_reason_code_synced:
+          synced_table_id: ${var.catalog}.andon_live.dim_reason_code_synced
+          source_table_full_name: ${var.catalog}.andon_demo.dim_reason_code
+          branch: projects/andon-live/branches/production
+          postgres_database: andon
+          primary_key_columns: [reason_code]
+          scheduling_policy: SNAPSHOT
+          create_database_objects_if_missing: true
+          new_pipeline_spec:
+            storage_catalog: ${var.catalog}
+            storage_schema: andon_live

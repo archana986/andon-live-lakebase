@@ -1,0 +1,10 @@
+{
+  "run_name": "BOOTSTRAP andon-live migrate 001 on production (run as user, one time)",
+  "tasks": [{
+    "task_key": "bootstrap_migrate",
+    "notebook_task": {
+      "notebook_path": "/Workspace/Users/<your-user>/.bundle/andon-live/prod/files/notebooks/migrate",
+      "base_parameters": {"branch": "production", "mode": "apply", "confirm_prod": "yes", "owner_member": "<deployer-application-id>"}
+    }
+  }]
+}

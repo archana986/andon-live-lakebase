@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 770" width="1220" height="770" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2b4c7e"/>
+    </marker>
+  </defs>
+
+  <rect width="1220" height="770" fill="#ffffff"/>
+
+  <!-- Plant floor -->
+  <rect x="30" y="60" width="220" height="270" rx="10" fill="#f5f7fb" stroke="#7a8aa6" stroke-width="1.5"/>
+  <text x="140" y="88" font-size="16" font-weight="bold" text-anchor="middle" fill="#1d2b3a">Plant floor</text>
+  <rect x="50" y="110" width="180" height="80" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5"/>
+  <text x="140" y="140" font-size="15" font-weight="bold" text-anchor="middle" fill="#1d2b3a">Operator tablet</text>
+  <text x="140" y="164" font-size="12" text-anchor="middle" fill="#4a5a70">raise a line stop</text>
+  <rect x="50" y="210" width="180" height="80" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5"/>
+  <text x="140" y="240" font-size="15" font-weight="bold" text-anchor="middle" fill="#1d2b3a">Supervisor board</text>
+  <text x="140" y="264" font-size="12" text-anchor="middle" fill="#4a5a70">acknowledge, then close</text>
+
+  <!-- Databricks Apps -->
+  <rect x="290" y="60" width="240" height="270" rx="10" fill="#f5f7fb" stroke="#7a8aa6" stroke-width="1.5"/>
+  <text x="410" y="88" font-size="16" font-weight="bold" text-anchor="middle" fill="#1d2b3a">Databricks Apps</text>
+  <rect x="310" y="110" width="200" height="80" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5"/>
+  <text x="410" y="140" font-size="15" font-weight="bold" text-anchor="middle" fill="#1d2b3a">andon-live</text>
+  <text x="410" y="164" font-size="12" text-anchor="middle" fill="#4a5a70">bound to production</text>
+  <rect x="310" y="210" width="200" height="80" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5"/>
+  <text x="410" y="240" font-size="15" font-weight="bold" text-anchor="middle" fill="#1d2b3a">andon-live-dev</text>
+  <text x="410" y="264" font-size="12" text-anchor="middle" fill="#4a5a70">bound to dev</text>
+
+  <!-- Lakebase project -->
+  <rect x="570" y="60" width="620" height="270" rx="10" fill="#f5f7fb" stroke="#7a8aa6" stroke-width="1.5"/>
+  <text x="880" y="88" font-size="16" font-weight="bold" text-anchor="middle" fill="#1d2b3a">Lakebase project andon-live (serverless Postgres)</text>
+  <rect x="600" y="110" width="180" height="80" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5"/>
+  <text x="690" y="140" font-size="15" font-weight="bold" text-anchor="middle" fill="#1d2b3a">production</text>
+  <text x="690" y="164" font-size="12" text-anchor="middle" fill="#4a5a70">protected, no expiry</text>
+  <rect x="600" y="210" width="180" height="80" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5"/>
+  <text x="690" y="240" font-size="15" font-weight="bold" text-anchor="middle" fill="#1d2b3a">dev</text>
+  <text x="690" y="264" font-size="12" text-anchor="middle" fill="#4a5a70">long-lived copy</text>
+  <rect x="820" y="210" width="180" height="80" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="910" y="240" font-size="15" font-weight="bold" text-anchor="middle" fill="#1d2b3a">feat-*</text>
+  <text x="910" y="264" font-size="12" text-anchor="middle" fill="#4a5a70">short-lived, auto-deletes</text>
+  <rect x="1020" y="210" width="150" height="80" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="1095" y="240" font-size="15" font-weight="bold" text-anchor="middle" fill="#1d2b3a">recover-&lt;time&gt;</text>
+  <text x="1095" y="264" font-size="12" text-anchor="middle" fill="#4a5a70">point in time</text>
+  <text x="880" y="318" font-size="12" text-anchor="middle" fill="#4a5a70">Limits: 500 branches per project, 20 active computes, 1 protected branch</text>
+
+  <!-- Lakeflow jobs -->
+  <rect x="290" y="370" width="240" height="130" rx="10" fill="#f5f7fb" stroke="#7a8aa6" stroke-width="1.5"/>
+  <text x="410" y="398" font-size="16" font-weight="bold" text-anchor="middle" fill="#1d2b3a">Lakeflow jobs</text>
+  <text x="410" y="424" font-size="12" text-anchor="middle" fill="#4a5a70">migrate: numbered migrations,</text>
+  <text x="410" y="442" font-size="12" text-anchor="middle" fill="#4a5a70">one branch at a time, in order</text>
+  <text x="410" y="470" font-size="12" text-anchor="middle" fill="#4a5a70">seed: dev only</text>
+
+  <!-- Unity Catalog -->
+  <rect x="620" y="370" width="280" height="130" rx="10" fill="#f5f7fb" stroke="#7a8aa6" stroke-width="1.5"/>
+  <text x="760" y="398" font-size="16" font-weight="bold" text-anchor="middle" fill="#1d2b3a">Unity Catalog</text>
+  <text x="760" y="424" font-size="12" text-anchor="middle" fill="#4a5a70">station and reason-code tables</text>
+  <text x="760" y="442" font-size="12" text-anchor="middle" fill="#4a5a70">synced into Postgres (SNAPSHOT)</text>
+
+  <!-- Genie Code -->
+  <rect x="920" y="370" width="270" height="130" rx="10" fill="#f5f7fb" stroke="#7a8aa6" stroke-width="1.5"/>
+  <text x="1055" y="398" font-size="16" font-weight="bold" text-anchor="middle" fill="#1d2b3a">Genie Code</text>
+  <text x="1055" y="424" font-size="12" text-anchor="middle" fill="#4a5a70">coding agent with skills and AGENTS.md</text>
+  <text x="1055" y="442" font-size="12" text-anchor="middle" fill="#4a5a70">works on feat-* only, never production</text>
+
+  <!-- Ship: code and deploy -->
+  <rect x="30" y="530" width="520" height="190" rx="10" fill="#f5f7fb" stroke="#7a8aa6" stroke-width="1.5"/>
+  <text x="290" y="558" font-size="16" font-weight="bold" text-anchor="middle" fill="#1d2b3a">Ship: code and deploy</text>
+  <rect x="50" y="575" width="230" height="60" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5"/>
+  <text x="165" y="600" font-size="14" font-weight="bold" text-anchor="middle" fill="#1d2b3a">GitHub main</text>
+  <text x="165" y="620" font-size="12" text-anchor="middle" fill="#4a5a70">merged changes only</text>
+  <rect x="300" y="575" width="230" height="60" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5"/>
+  <text x="415" y="600" font-size="14" font-weight="bold" text-anchor="middle" fill="#1d2b3a">Git folder (workspace)</text>
+  <text x="415" y="620" font-size="12" text-anchor="middle" fill="#4a5a70">a working copy of main</text>
+  <rect x="50" y="650" width="230" height="60" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5"/>
+  <text x="165" y="675" font-size="14" font-weight="bold" text-anchor="middle" fill="#1d2b3a">Bundle: databricks.yml</text>
+  <text x="165" y="695" font-size="12" text-anchor="middle" fill="#4a5a70">deploys apps, jobs, the project</text>
+  <rect x="300" y="650" width="230" height="60" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5"/>
+  <text x="415" y="675" font-size="14" font-weight="bold" text-anchor="middle" fill="#1d2b3a">Pull request review</text>
+  <text x="415" y="695" font-size="12" text-anchor="middle" fill="#4a5a70">code diff and schema diff</text>
+
+  <!-- Identities -->
+  <rect x="580" y="530" width="610" height="190" rx="10" fill="#f5f7fb" stroke="#7a8aa6" stroke-width="1.5"/>
+  <text x="885" y="558" font-size="16" font-weight="bold" text-anchor="middle" fill="#1d2b3a">Identities (no passwords, short-lived tokens)</text>
+  <rect x="600" y="575" width="280" height="60" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5"/>
+  <text x="740" y="600" font-size="14" font-weight="bold" text-anchor="middle" fill="#1d2b3a">Deployer service principal</text>
+  <text x="740" y="620" font-size="12" text-anchor="middle" fill="#4a5a70">runs migrations on production</text>
+  <rect x="905" y="575" width="270" height="60" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5"/>
+  <text x="1040" y="600" font-size="14" font-weight="bold" text-anchor="middle" fill="#1d2b3a">CI service principal</text>
+  <text x="1040" y="620" font-size="12" text-anchor="middle" fill="#4a5a70">creates and deletes ci-pr-N only</text>
+  <rect x="600" y="650" width="280" height="60" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5"/>
+  <text x="740" y="675" font-size="14" font-weight="bold" text-anchor="middle" fill="#1d2b3a">App service principals</text>
+  <text x="740" y="695" font-size="12" text-anchor="middle" fill="#4a5a70">read and write their own branch</text>
+  <rect x="905" y="650" width="270" height="60" rx="8" fill="#ffffff" stroke="#2b4c7e" stroke-width="1.5"/>
+  <text x="1040" y="675" font-size="14" font-weight="bold" text-anchor="middle" fill="#1d2b3a">Dev app role on production</text>
+  <text x="1040" y="695" font-size="12" text-anchor="middle" fill="#4a5a70">zero grants: cannot write there</text>
+
+  <!-- Arrows -->
+  <line x1="230" y1="150" x2="308" y2="150" stroke="#2b4c7e" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="230" y1="250" x2="308" y2="250" stroke="#2b4c7e" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="510" y1="150" x2="598" y2="150" stroke="#2b4c7e" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="510" y1="250" x2="598" y2="250" stroke="#2b4c7e" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="690" y1="190" x2="690" y2="208" stroke="#2b4c7e" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="780" y1="250" x2="818" y2="250" stroke="#2b4c7e" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M 530 435 L 590 435 L 590 332" fill="none" stroke="#2b4c7e" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="760" y1="370" x2="760" y2="332" stroke="#2b4c7e" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Footer -->
+  <text x="610" y="745" font-size="13" text-anchor="middle" fill="#4a5a70">Synthetic data only. A feature branch has the same name in Git and in Lakebase.</text>
+</svg>

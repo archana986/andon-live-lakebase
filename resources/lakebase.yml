@@ -1,0 +1,97 @@
+# Lakebase project, branches, computes and snapshot schedule for Andon Live.
+#
+# Everything lives under the prod target on purpose. The project is shared
+# infrastructure: the prod target owns it and `databricks bundle deploy -t prod`
+# creates it once. The dev target deploys only the dev app (WP5), bound to the
+# dev branch that this file creates. Declaring the project in both targets would
+# make each target's state try to create the same project.
+#
+# All postgres_* bundle resources are Beta. If a deploy stops partway, re-run it
+# once. Fallback CLI commands are in docs/SETUP.md.
+#
+# Not in the bundle on purpose: feature branches (feat-ack), recovery branches
+# (recover-*) and fallback test branches (fb-*). They are short-lived and are
+# created live during the demo.
+
+targets:
+  prod:
+    resources:
+      postgres_projects:
+        lakebase_project:
+          project_id: ${var.project_id}
+          display_name: Andon Live
+          pg_version: 17
+          lifecycle:
+            prevent_destroy: true
+          # The deployer service principal can generate database credentials
+          # for this project, and nothing more. Kept explicit on purpose: the
+          # expected deploy warning "already has permissions set" comes from
+          # the bundle-level permissions also applying here (see databricks.yml).
+          permissions:
+            - level: CAN_USE
+              service_principal_name: ${var.deployer_sp}
+
+      postgres_branches:
+        # Created automatically with the project; adopted and protected here.
+        production:
+          branch_id: production
+          parent: ${resources.postgres_projects.lakebase_project.name}
+          no_expiry: true
+          is_protected: true
+          replace_existing: true
+
+        # Long-lived integration branch, a copy of production at creation time.
+        dev:
+          branch_id: dev
+          parent: ${resources.postgres_projects.lakebase_project.name}
+          source_branch: ${resources.postgres_branches.production.name}
+          no_expiry: true
+
+      postgres_endpoints:
+        # Production compute: stays up through a long idle period.
+        primary_production:
+          endpoint_id: primary
+          parent: ${resources.postgres_branches.production.name}
+          endpoint_type: ENDPOINT_TYPE_READ_WRITE
+          autoscaling_limit_min_cu: 0.5
+          autoscaling_limit_max_cu: 2
+          suspend_timeout_duration: 86400s
+          replace_existing: true
+
+        # Dev compute: scales to zero when idle. Keep it warm on show day.
+        primary_dev:
+          endpoint_id: primary
+          parent: ${resources.postgres_branches.dev.name}
+          endpoint_type: ENDPOINT_TYPE_READ_WRITE
+          autoscaling_limit_min_cu: 0.5
+          autoscaling_limit_max_cu: 2
+          suspend_timeout_duration: 300s
+          replace_existing: true
+
+      # Postgres login role for the deployer service principal on production.
+      # Role name = the service principal's application (client) ID. It starts
+      # with default privileges only. Membership of app_schema_owner is granted
+      # by the one-time bootstrap run of the migrate notebook (owner_member).
+      postgres_roles:
+        deployer:
+          role_id: andon-live-deployer
+          parent: ${resources.postgres_branches.production.name}
+          postgres_role: ${var.deployer_sp}
+          identity_type: SERVICE_PRINCIPAL
+          auth_method: LAKEBASE_OAUTH_V1
+
+      # Not declared here, handled outside the bundle (see docs/SETUP.md):
+      #   - role app_schema_owner: the API rejects auth_method NO_LOGIN for now
+      #     (400 "Creating roles with auth_method NO_LOGIN is not currently
+      #     supported"), so migrations/001_init.sql creates it with SQL.
+      #   - database andon: a postgres_databases resource needs a role resource,
+      #     so the database is created with the CLI on production and on dev.
+
+      # Daily snapshot of production, kept 7 days (recovery story).
+      postgres_snapshot_schedules:
+        production_daily:
+          branch: ${resources.postgres_branches.production.name}
+          schedule:
+            - daily_schedule:
+                hour: 3
+              retention: 604800s

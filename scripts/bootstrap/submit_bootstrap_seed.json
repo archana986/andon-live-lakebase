@@ -1,0 +1,10 @@
+{
+  "run_name": "BOOTSTRAP andon-live seed on production (run as user, one time)",
+  "tasks": [{
+    "task_key": "bootstrap_seed",
+    "notebook_task": {
+      "notebook_path": "/Workspace/Users/<your-user>/.bundle/andon-live/prod/files/notebooks/seed",
+      "base_parameters": {"branch": "production", "confirm_prod": "yes", "catalog": "<your-catalog>"}
+    }
+  }]
+}

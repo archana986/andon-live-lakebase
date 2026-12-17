@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Andon Live: Operator</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-page="operator">
+  <main>
+    <div class="progress" aria-label="Progress">
+      <div class="pstep cur" id="p1"><i>1</i>Station</div><div class="pline"></div>
+      <div class="pstep" id="p2"><i>2</i>Reason</div><div class="pline"></div>
+      <div class="pstep" id="p3"><i>3</i>Raise</div>
+    </div>
+    <div class="steps">
+      <div class="step"><h2>Pick your station</h2><div id="stations">Loading...</div></div>
+      <div class="step"><h2>Tap the reason</h2><div id="reasons">Loading...</div></div>
+    </div>
+    <div class="actionbar">
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <div class="sum" id="sum">Pick a station <span>and a reason</span></div>
+      <button id="raise" class="raise" type="button" disabled><i></i>RAISE STOP</button>
+    </div>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+  </main>
+  <script src="/static/shell.js"></script>
+  <script>
+    const { esc, icon } = Andon;
+    const pick = { station: null, reason: null };
+    const names = { station: {}, reason: {} };
+    const LINE_ICON = { "Body Shop": "cell", "General Assembly": "car" };
+    const status = (text, cls) => { const el = document.getElementById("status"); el.textContent = text || ""; el.className = "status " + (cls || ""); };
+
+    // Tiles grouped under a heading (the line for stations, the category for reasons).
+    function tiles(el, rows, which, key, title, group, iconFor) {
+      const groups = {};
+      rows.forEach(r => (groups[r[group] || "Other"] ||= []).push(r));
+      el.innerHTML = Object.entries(groups).map(([g, items]) => `<div class="group"><div class="gl">${esc(g)}</div><div class="tiles">` +
+        items.map(r => `<button type="button" class="tile" data-which="${which}" data-id="${esc(r[key])}" aria-pressed="false">
+          <span class="ico">${icon(iconFor(r))}</span><div>${esc(r[title])}<small>${esc(r[group] || "")}</small></div>
+          <span class="check">${icon("check")}</span></button>`).join("") + "</div></div>").join("");
+    }
+
+    function refreshSelection() {
+      document.querySelectorAll("button.tile").forEach(b => {
+        const on = pick[b.dataset.which] === b.dataset.id;
+        b.classList.toggle("sel", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+      const ok = Boolean(pick.station && pick.reason);
+      document.getElementById("raise").disabled = !ok;
+      const step = (id, cls, n, done) => { const el = document.getElementById(id); el.className = "pstep " + cls; el.querySelector("i").innerHTML = done ? icon("check") : n; };
+      step("p1", pick.station ? "done" : "cur", 1, Boolean(pick.station));
+      step("p2", pick.reason ? "done" : pick.station ? "cur" : "", 2, Boolean(pick.reason));
+      step("p3", ok ? "cur" : "", 3, false);
+      document.getElementById("sum").innerHTML = ok
+        ? `${esc(names.station[pick.station])} &middot; ${esc(names.reason[pick.reason])}`
+        : `${pick.station ? esc(names.station[pick.station]) : "Pick a station"} <span>${pick.reason ? "&middot; " + esc(names.reason[pick.reason]) : "and a reason"}</span>`;
+    }
+
+    async function init() {
+      await Andon.ready;
+      const [st, rs] = await Promise.all([fetch("/api/stations"), fetch("/api/reasons")]);
+      if (!st.ok || !rs.ok) throw new Error("stations and reasons are unavailable");
+      const stations = await st.json(), reasons = await rs.json();
+      stations.forEach(r => names.station[r.station_id] = r.station_name);
+      reasons.forEach(r => names.reason[r.reason_code] = r.reason_desc);
+      tiles(document.getElementById("stations"), stations, "station", "station_id", "station_name", "line", r => LINE_ICON[r.line] || "cell");
+      tiles(document.getElementById("reasons"), reasons, "reason", "reason_code", "reason_desc", "category", r => Andon.reasonIcon(r.reason_code, r.category));
+      Andon.markFresh(true);
+    }
+
+    // After a stop is raised the operator has 10 seconds to withdraw it.
+    let undoTimer = null;
+    function showToast(html, late) {
+      const t = document.getElementById("toast");
+      t.className = "toast show" + (late ? " late" : "");
+      t.innerHTML = html;
+    }
+    function startUndo(stop) {
+      let left = 10;
+      clearInterval(undoTimer);
+      showToast(`${icon("check")}<span>Stop #${esc(stop.stop_id)} raised &middot; it is on the board now.</span>
+        <button type="button" class="undo" id="undo">${icon("undo")}<span>Undo (<span id="cd">${left}</span>s)</span></button>`);
+      undoTimer = setInterval(() => {
+        left -= 1;
+        const cd = document.getElementById("cd");
+        if (left <= 0 || !cd) { clearInterval(undoTimer); document.getElementById("toast").className = "toast"; return; }
+        cd.textContent = left;
+      }, 1000);
+      document.getElementById("undo").addEventListener("click", async () => {
+        clearInterval(undoTimer);
+        const res = await fetch(`/api/stops/${encodeURIComponent(stop.stop_id)}`, { method: "DELETE" });
+        if (res.ok) showToast(`${icon("undo")}<span>Stop #${esc(stop.stop_id)} withdrawn.</span>`);
+        else showToast(`${icon("alert")}<span>${esc((await res.json()).detail || "Could not undo")}</span>`, true);
+      });
+    }
+
+    document.addEventListener("click", async e => {
+      const t = e.target.closest("button.tile");
+      if (t) { pick[t.dataset.which] = t.dataset.id; status(); refreshSelection(); return; }
+      const raise = e.target.closest("#raise");
+      if (!raise || raise.disabled) return;
+      raise.disabled = true;
+      status("Raising stop...");
+      const res = await fetch("/api/stops", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ station_id: pick.station, reason_code: pick.reason, raised_by: "Operator" }) });
+      if (!res.ok) { status("Could not raise the stop: " + ((await res.json()).detail || res.statusText), "err"); refreshSelection(); return; }
+      const s = await res.json();
+      status();
+      pick.station = pick.reason = null;
+      refreshSelection();
+      startUndo(s);
+    });
+
+    init().then(refreshSelection).catch(err => { Andon.markFresh(false); status("Error: " + err, "err"); });
+  </script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# The Andon Live app: one definition, two deployments.
+#
+#   dev target  -> app andon-live-dev, bound to the Lakebase dev branch
+#   prod target -> app andon-live,     bound to the Lakebase production branch
+#
+# The only difference is the variables set per target in databricks.yml
+# (app_name, postgres_branch, postgres_database). The app code never names a
+# branch: app/app.yaml reads LAKEBASE_ENDPOINT from the `postgres` resource
+# below. Deploying the app creates a Postgres role for the app's service
+# principal on the bound branch (CONNECT and CREATE on the database only).
+# Table grants come from the migrate job, not from here.
+resources:
+  apps:
+    andon_live:
+      name: ${var.app_name}
+      description: Andon Live. Raise a line stop, watch the board, close it. Runs on Lakebase.
+      source_code_path: ../app
+      resources:
+        - name: postgres
+          postgres:
+            branch: ${var.postgres_branch}
+            database: ${var.postgres_database}
+            permission: CAN_CONNECT_AND_CREATE

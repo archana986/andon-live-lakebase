@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Andon Live: Branches</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-page="branches">
+  <main>
+    <p class="status" id="status" role="status" aria-live="polite">Loading the branch view...</p>
+    <div class="steps">
+      <div class="step"><h2>This app is bound to</h2><div id="bound">Loading...</div></div>
+      <div class="step"><h2>Schema version</h2><div id="version">Loading...</div></div>
+    </div>
+    <div class="steps">
+      <div class="step"><h2>Compared with its parent</h2><div id="parent">Loading...</div></div>
+    </div>
+    <div class="steps">
+      <div class="step"><h2>Columns this branch adds</h2><ul id="cols"></ul></div>
+      <div class="step"><h2>Constraints this branch adds</h2><ul id="cons"></ul></div>
+    </div>
+    <p class="status" id="note">Read only. This page never changes a branch. It reads the catalog, so no table grants are needed.</p>
+  </main>
+  <script src="/static/shell.js"></script>
+  <script>
+    (function () {
+      // Every value from the API is escaped before it goes into the page.
+      const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const $ = id => document.getElementById(id);
+      const list = (el, items, empty) => {
+        el.innerHTML = items && items.length
+          ? items.map(i => `<li><code>${esc(i)}</code></li>`).join("")
+          : `<li>${esc(empty)}</li>`;
+      };
+
+      async function load() {
+        try {
+          await Andon.ready;
+          const r = await fetch("/api/branches", { headers: { accept: "application/json" } });
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          const d = await r.json();
+          $("status").textContent = "";
+          $("bound").innerHTML = `<code>${esc(d.branch)}</code>`;
+          $("version").innerHTML = d.applied_version
+            ? `<code>${esc(d.applied_version)}</code>`
+            : "Not readable by this app yet (the migrate job grants the ledger read).";
+          if (d.parent) {
+            $("parent").innerHTML = `Parent: <code>${esc(d.parent)}</code>`;
+          } else {
+            $("parent").textContent = d.parent_error || "No parent branch.";
+          }
+          if (d.diff) {
+            list($("cols"), d.diff.columns_added, "No columns added.");
+            list($("cons"), d.diff.constraints_added, "No constraints added.");
+          } else {
+            const why = d.diff_error || "The diff needs a readable parent.";
+            list($("cols"), [], why);
+            list($("cons"), [], why);
+          }
+          Andon.markFresh(true);
+        } catch (e) {
+          Andon.markFresh(false);
+          $("status").textContent = "Could not load the branch view: " + e.message;
+        }
+      }
+      load();
+    })();
+  </script>
+</body>
+</html>

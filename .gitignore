@@ -1,0 +1,12 @@
+.databricks/
+.env
+.env.*
+evidence/raw/*.png
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.DS_Store
+ISAAC_*.md
+CLICK_THROUGH.html
+private/evidence/raw/
