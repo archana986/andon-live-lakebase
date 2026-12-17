@@ -107,6 +107,20 @@ def feature_branch_message(name: str, checked_out: bool, branch_sha: Optional[st
 
 # ---- Git folder fresh re-clone (clears stale local branches in the Git folder) ----
 
+def git_credential_kwargs(value: Optional[str]) -> dict:
+    """Keyword arguments for repos.create: the Git credential to clone with, or none to keep the workspace default.
+
+    Empty or unset means "use the workspace default". A value must be the numeric credential id from
+    `databricks git-credentials list`; anything else is refused before any API call.
+    """
+    if value is None or not value.strip():
+        return {}
+    text = value.strip()
+    if not text.isdigit():
+        raise ValueError(f"GIT_CREDENTIAL_ID must be the numeric credential id from `databricks git-credentials list`, not {text!r}")
+    return {"git_credential_id": int(text)}
+
+
 GIT_FOLDER_STATE_FILES = (
     "AGENTS.md",
     "skills",

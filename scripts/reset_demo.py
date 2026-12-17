@@ -237,8 +237,10 @@ def fix_git_folder_reclone(ctx: Ctx) -> None:
         reset_lib.assert_matching_repo_url(getattr(existing, "url", None), expected_url)
         print(f"      deleting Git folder repo object id={existing.id} ({existing.url})")
         ctx.w.repos.delete(repo_id=existing.id)
-    print(f"      cloning {expected_url} into {repo_path}")
-    created = ctx.w.repos.create(url=expected_url, provider="gitHub", path=repo_path)
+    # GIT_CREDENTIAL_ID picks the credential for this clone. Unset keeps the workspace default.
+    credential = reset_lib.git_credential_kwargs(os.environ.get("GIT_CREDENTIAL_ID"))
+    print(f"      cloning {expected_url} into {repo_path}" + (f" with credential {credential['git_credential_id']}" if credential else ""))
+    created = ctx.w.repos.create(url=expected_url, provider="gitHub", path=repo_path, **credential)
     ctx.w.repos.update(repo_id=created.id, branch="main")
 
     base = _git_folder_root(ctx)

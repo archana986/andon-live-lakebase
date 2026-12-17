@@ -225,6 +225,7 @@ The reset puts the demo back to its starting state between runs. A real project 
 
 ```
 export BUNDLE_VAR_catalog=<catalog>
+export GIT_CREDENTIAL_ID=<credential id>   # optional: clone the Git folder with this workspace Git credential
 export DATABRICKS_PROFILE=<profile>
 scripts/reset-demo.sh                 # dry run: prints what would change
 scripts/reset-demo.sh --yes           # apply
