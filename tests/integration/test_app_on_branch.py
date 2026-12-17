@@ -61,6 +61,7 @@ def test_raise_then_see_then_close(client):
     assert created.status_code == 201
     stop_id = created.json()["stop_id"]
     assert stop_id in [s["stop_id"] for s in client.get("/api/stops").json()]
+    assert client.post(f"/api/stops/{stop_id}/ack", json={"acknowledged_by": "it-test"}).status_code == 200
     closed = client.post(f"/api/stops/{stop_id}/close")
     assert closed.status_code == 200 and closed.json()["status"] == "CLOSED"
     assert stop_id not in [s["stop_id"] for s in client.get("/api/stops").json()]
@@ -70,6 +71,8 @@ def test_closing_twice_is_a_404(client):
     st = client.get("/api/stations").json()[0]["station_id"]
     rs = client.get("/api/reasons").json()[0]["reason_code"]
     stop_id = client.post("/api/stops", json={"station_id": st, "reason_code": rs}).json()["stop_id"]
+    assert client.post(f"/api/stops/{stop_id}/close").status_code == 409  # not acknowledged yet
+    assert client.post(f"/api/stops/{stop_id}/ack").status_code == 200
     assert client.post(f"/api/stops/{stop_id}/close").status_code == 200
     assert client.post(f"/api/stops/{stop_id}/close").status_code == 404
 
