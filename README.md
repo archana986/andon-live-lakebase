@@ -21,30 +21,62 @@ The repo shows one full change loop on a real feature, "a stop must be acknowled
 
 ## Run it yourself
 
-[`docs/SETUP.md`](docs/SETUP.md) is the one ordered path. The setup script runs it:
+Two values, and nothing else is yours to invent. `<profile>` is the Databricks CLI profile you sign in with. `<catalog>` is a Unity Catalog catalog you can create schemas in. Project and app names stay `andon-live`.
 
 ```bash
-scripts/setup.sh -p <profile> --catalog <catalog> --dry-run    # print the steps, change nothing
-scripts/setup.sh -p <profile> --catalog <catalog>              # do it
+git clone https://github.com/<you>/andon-live-lakebase.git
+cd andon-live-lakebase
+databricks auth login --profile <profile>
+
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest tests -q --ignore=tests/integration
+
+scripts/setup.sh -p <profile> --catalog <catalog> --dry-run
+scripts/setup.sh -p <profile> --catalog <catalog>
 ```
 
-The script stops at the first failure and tells you what to do. The steps that need a person (a service principal, the database, the owner role) print the exact click path or command and stop. Running it again is safe.
+The script stops at the first failure and tells you what to do. A service principal, the database, and the owner role are person steps: the script prints the exact command and stops. Run it again after each one. The full notes are in [`docs/SETUP.md`](docs/SETUP.md).
 
-Before you start, read the [branch limits](docs/SETUP.md#7-branch-limits): 500 branches per project, 20 active computes, 1 protected branch, and a restore window of 2 to 30 days.
+Branch limits: [500 branches, 20 computes, 1 protected branch, restore window 2 to 30 days](docs/SETUP.md#7-branch-limits).
 
-## The demo, in five chapters
+## One change
 
-Each chapter shows one step of the loop above. The step-by-step text for each chapter is in [`tutorial/`](tutorial/).
+This is the path to prove: a Git branch and a Lakebase branch with the same name, one migration, a pull request, and the CI dry run.
 
-| # | Chapter | What you see |
-|---|---|---|
-| 1 | Branch | A Lakebase branch is ready in seconds, with the same name as the Git branch. |
-| 2 | Build | Genie Code writes migration 002 on the feature branch only. Every step needs a person to approve it. |
-| 3 | Review | The schema diff between the feature branch and `dev`, next to the pull request. |
-| 4 | Ship | The same migration goes to `dev`, then to `production`, through the bundle and the migrate job. |
-| 5 | Recover | A bad update on `dev` is undone by a point-in-time branch. Nothing is overwritten. |
+```bash
+git checkout main && git pull
+git checkout -b feat-ack
 
-The deck is in [`docs/deck.pdf`](docs/deck.pdf).
+databricks postgres create-branch projects/andon-live feat-ack \
+  --ttl 1d \
+  --json '{"spec":{"source_branch":"projects/andon-live/branches/dev"}}' \
+  -p <profile>
+```
+
+Create `migrations/002_demo_note.sql` on that branch only. Do not put it on `main`.
+
+```sql
+ALTER TABLE andon.line_stops ADD COLUMN demo_note text;
+```
+
+Apply it to the Lakebase branch, then open the pull request:
+
+```bash
+databricks bundle run migrate -t dev -p <profile> --params branch=feat-ack
+git add migrations/002_demo_note.sql
+git commit -m "002: add demo_note on the feature branch"
+git push -u origin feat-ack
+```
+
+Open a pull request from `feat-ack` into `main`. The workflow `.github/workflows/pr-dry-run.yml` creates Lakebase branch `ci-pr-<number>` in the CI project `andon-live-ci`, applies the migration, runs the branch tests, and posts one comment. It deletes that branch when the pull request closes. Forks with no CI secrets skip the job and stay green. The three secrets and the CI service principal are in [`docs/SETUP.md`](docs/SETUP.md#8-pull-request-dry-run-ci-service-principal).
+
+Check the Git branch before you build on it. It must equal `main`:
+
+```bash
+scripts/reset_demo.py --check-branch feat-ack --profile <profile>
+```
+
+`OK` means the branch is `main`. `STOP` means an old `feat-ack` was reused. Delete it and create it from `main` again.
 
 ## Targets
 

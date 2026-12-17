@@ -1,6 +1,6 @@
 # Setup
 
-This is the one ordered path from an empty Databricks workspace to a running Andon Live. Follow it top to bottom. Every command takes your CLI profile with `-p <profile>`. The workspace host is never stored in this repo.
+This is the one ordered path from an empty Databricks workspace to a running Andon Live. Follow it top to bottom. Every command takes your CLI profile with `-p <profile>` and your catalog with `--catalog <catalog>`. The workspace host is never stored in this repo. After setup, the one-change exercise (a `feat-ack` branch, one migration, a pull request, and the CI dry run) is in the README.
 
 `scripts/setup.sh` runs the automated steps in order and stops at the first failure. Steps that need a person print the exact click path or SQL and stop. Running the script again is safe.
 
