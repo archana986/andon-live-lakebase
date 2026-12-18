@@ -87,6 +87,7 @@ class Step:
     name: str
     check: Callable[[], List[str]]
     fix: Callable[[], None]
+    always_fix: bool = False
 
 
 class Ctx:
@@ -285,8 +286,19 @@ def _git_folder_extras(ctx: Ctx, rel_dir: str) -> List[str]:
     return sorted(remote - expected)
 
 
+def _download_git_folder_notebook(ctx: Ctx, rel: str) -> bytes:
+    """Export a notebook from the workspace Git folder as Jupyter JSON (Databricks strips .ipynb from the path)."""
+    import base64
+
+    from databricks.sdk.service.workspace import ExportFormat
+
+    nb_rel = rel[:-6] if rel.endswith(".ipynb") else rel
+    res = ctx.w.workspace.export(f"{_git_folder_root(ctx)}/{nb_rel}", format=ExportFormat.JUPYTER)
+    return base64.b64decode(res.content or "")
+
+
 def check_git_folder_clean(ctx: Ctx) -> List[str]:
-    """The Git folder has no leftover edits: the files an agent edits equal origin/main, and no extra files were added."""
+    """The Git folder has no leftover edits: tracked files and notebook cells equal origin/main, and no extra files."""
     ctx.fetch()
     problems = []
     base = _git_folder_root(ctx)
@@ -298,6 +310,17 @@ def check_git_folder_clean(ctx: Ctx) -> List[str]:
             continue
         if remote != _origin_main_bytes(rel):
             problems.append(f"Git folder: {rel} has uncommitted edits")
+    for name in sorted(_origin_main_dir_names("notebooks")):
+        if not name.endswith(".ipynb"):
+            continue
+        rel = f"notebooks/{name}"
+        try:
+            remote = _download_git_folder_notebook(ctx, rel)
+        except Exception as e:  # noqa: BLE001
+            problems.append(f"Git folder: cannot read {rel} ({type(e).__name__})")
+            continue
+        if not reset_lib.notebook_cells_equal(remote, _origin_main_bytes(rel)):
+            problems.append(f"Git folder: {rel} has uncommitted cell edits")
     for rel_dir in GIT_FOLDER_ADD_DIRS:
         for name in _git_folder_extras(ctx, rel_dir):
             problems.append(f"Git folder: extra file {rel_dir}/{name}")
@@ -602,7 +625,7 @@ def build_steps(ctx: Ctx) -> List[Step]:
     s.append(Step("no feat-* branch on GitHub or locally", lambda: check_remote_branch(ctx), lambda: fix_remote_branch(ctx)))
     s.append(Step("002 reverted on main", lambda: check_revert(ctx), lambda: fix_revert(ctx)))
     s.append(Step("repo equals origin/main", lambda: check_repo(ctx), lambda: ctx.fetch()))
-    s.append(Step("Git folder freshly cloned", lambda: check_git_folder_fresh(ctx), lambda: fix_git_folder_reclone(ctx)))
+    s.append(Step("Git folder freshly cloned", lambda: check_git_folder_fresh(ctx), lambda: fix_git_folder_reclone(ctx), always_fix=True))
     s.append(Step("Git folder at origin/main", lambda: check_git_folder(ctx, True), lambda: fix_git_folder(ctx)))
     s.append(Step("Git folder has no leftover edits", lambda: check_git_folder_clean(ctx), lambda: fix_git_folder_clean(ctx)))
     for t in ("dev", "prod"):
@@ -639,13 +662,15 @@ def run_reset(ctx: Ctx, execute: bool) -> int:
     started = time.time()
     for step in build_steps(ctx):
         problems = step.check()
-        if not problems:
+        if not problems and not step.always_fix:
             print(f"ok    {step.name}")
             continue
         label = "FIX  " if execute else "WOULD"
         print(f"{label} {step.name}")
         for p in problems:
             print(f"       - {p}")
+        if not problems and step.always_fix:
+            print("       - refreshing for a clean workspace copy")
         if not execute:
             continue
         step.fix()

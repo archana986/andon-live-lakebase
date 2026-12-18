@@ -175,6 +175,31 @@ def git_remote_config(url: Optional[str]) -> List[str]:
     return ["-c", "credential.helper=", "-c", f"credential.helper={helper}"]
 
 
+def notebook_cells_equal(raw_a: bytes, raw_b: bytes) -> bool:
+    """Compare two Jupyter notebooks by cell types and source text, ignoring Databricks runtime metadata and outputs.
+
+    Catches edited cell source as well as added, removed, or reordered cells. Falls back to byte equality
+    if either input is not valid notebook JSON.
+    """
+    try:
+        nb_a = json.loads(raw_a.decode("utf-8"))
+        nb_b = json.loads(raw_b.decode("utf-8"))
+        if not isinstance(nb_a, dict) or not isinstance(nb_b, dict):
+            return raw_a == raw_b
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return raw_a == raw_b
+
+    def _cells(nb: dict) -> List[Tuple[str, str]]:
+        out: List[Tuple[str, str]] = []
+        for cell in nb.get("cells", []):
+            src = cell.get("source", "")
+            text = "".join(src) if isinstance(src, list) else str(src)
+            out.append((str(cell.get("cell_type", "")), text))
+        return out
+
+    return _cells(nb_a) == _cells(nb_b)
+
+
 def normalize_repo_url(url: Optional[str]) -> str:
     """Normalize a GitHub repo URL (SSH or HTTPS, with or without .git or trailing /) for exact comparison."""
     s = (url or "").strip()

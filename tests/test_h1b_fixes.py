@@ -498,3 +498,46 @@ def test_git_remote_config_uses_the_owner_helper_and_never_embeds_a_token():
     assert helper.startswith("credential.helper=!")
     assert "gh auth token -u octo-owner" in helper
     assert "https://" not in " ".join(cfg)  # no URL with credentials
+
+
+# --- Notebook cell comparison & always-reclone on reset --yes ---
+
+
+def test_notebook_cells_equal_ignores_metadata_and_outputs():
+    import json
+    a = json.dumps({
+        "cells": [
+            {"cell_type": "markdown", "source": ["# Title\n"]},
+            {"cell_type": "code", "source": ["x = 1\n"], "outputs": []},
+        ],
+        "metadata": {"databricks": {"env": "v1"}},
+    }).encode()
+    b = json.dumps({
+        "cells": [
+            {"cell_type": "markdown", "source": "# Title\n"},
+            {"cell_type": "code", "source": ["x = 1\n"], "outputs": [{"text": ["1"]}]},
+        ],
+        "metadata": {"databricks": {"env": "serverless-v2", "ran_at": "2026-12-17"}},
+    }).encode()
+    assert r.notebook_cells_equal(a, b)
+
+
+def test_notebook_cells_equal_catches_source_edit_and_added_cell():
+    import json
+    base = json.dumps({"cells": [{"cell_type": "code", "source": ["x = 1"]}]}).encode()
+    edited = json.dumps({"cells": [{"cell_type": "code", "source": ["x = 2"]}]}).encode()
+    extra_cell = json.dumps({
+        "cells": [
+            {"cell_type": "code", "source": ["x = 1"]},
+            {"cell_type": "code", "source": [""]},
+        ]
+    }).encode()
+    assert not r.notebook_cells_equal(base, edited)
+    assert not r.notebook_cells_equal(base, extra_cell)
+
+
+def test_reset_always_reclones_git_folder_step():
+    rd = _load_module("reset_demo", "scripts/reset_demo.py")
+    ctx = rd.Ctx.__new__(rd.Ctx)
+    steps = {s.name: s for s in rd.build_steps(ctx)}
+    assert steps["Git folder freshly cloned"].always_fix is True
