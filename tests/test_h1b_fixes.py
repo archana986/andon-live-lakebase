@@ -142,7 +142,7 @@ class _FakeReposAPI:
         self.deleted_ids.append(repo_id)
         self.repos = [repo for repo in self.repos if repo.id != repo_id]
 
-    def create(self, url, provider, path):
+    def create(self, url, provider, path, git_credential_id=None):
         self._next_id += 1
         repo = _FakeRepo(self._next_id, path, url, branch="main")
         self.repos.append(repo)
@@ -474,3 +474,27 @@ def test_skill_copies_remain_identical():
     a = (ROOT / "skills" / "andon-lakebase-dev" / "SKILL.md").read_text()
     b = (ROOT / ".agents" / "skills" / "andon-lakebase-dev" / "SKILL.md").read_text()
     assert a == b
+
+
+# --- Git access for fetch, ls-remote and push: always as the repo owner (no token in URLs or logs) ---
+
+
+def test_github_owner_reads_the_account_from_the_repo_url():
+    assert r.github_owner("https://github.com/octo-owner/andon-live-lakebase.git") == "octo-owner"
+    assert r.github_owner("git@github.com:octo-owner/andon-live-lakebase.git") == "octo-owner"
+    assert r.github_owner("https://github.com/octo-owner_1/andon-live-lakebase") == "octo-owner_1"
+
+
+@pytest.mark.parametrize("bad", ["", None, "https://gitlab.com/a/b", "https://github.com/onlyowner", "https://github.com/a;rm -rf/b"])
+def test_github_owner_refuses_anything_that_is_not_a_github_owner_repo(bad):
+    with pytest.raises(ValueError):
+        r.github_owner(bad)
+
+
+def test_git_remote_config_uses_the_owner_helper_and_never_embeds_a_token():
+    cfg = r.git_remote_config("https://github.com/octo-owner/andon-live-lakebase.git")
+    assert cfg[:2] == ["-c", "credential.helper="]  # clears the default helper first
+    helper = cfg[3]
+    assert helper.startswith("credential.helper=!")
+    assert "gh auth token -u octo-owner" in helper
+    assert "https://" not in " ".join(cfg)  # no URL with credentials

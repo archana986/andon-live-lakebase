@@ -152,6 +152,29 @@ def find_git_folder(w, me: str, folder_name: str = "andon-live-lakebase"):
         return None
 
 
+_GITHUB_OWNER_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def github_owner(url: Optional[str]) -> str:
+    """The GitHub account (owner) that a repo URL belongs to: https://github.com/<owner>/<repo>."""
+    m = re.match(r"^https://github\.com/([^/]+)/[^/]+$", normalize_repo_url(url))
+    if not m or not _GITHUB_OWNER_RE.match(m.group(1)):
+        raise ValueError(f"not a GitHub repo URL with an owner: {url!r}")
+    return m.group(1)
+
+
+def git_remote_config(url: Optional[str]) -> List[str]:
+    """`git -c` arguments that make fetch, ls-remote and push authenticate as the repo's owner.
+
+    The default helper (macOS keychain) uses whichever gh account is active, which may not be able to see
+    the repo. This helper asks `gh` for the owner's token at the moment git needs it. The token goes straight
+    to git over stdin: it is never written to a URL, a file, or a log.
+    """
+    owner = github_owner(url)
+    helper = f"!f() {{ echo username={owner}; echo password=$(gh auth token -u {owner}); }}; f"
+    return ["-c", "credential.helper=", "-c", f"credential.helper={helper}"]
+
+
 def normalize_repo_url(url: Optional[str]) -> str:
     """Normalize a GitHub repo URL (SSH or HTTPS, with or without .git or trailing /) for exact comparison."""
     s = (url or "").strip()

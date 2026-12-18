@@ -74,7 +74,12 @@ def _origin_main_dir_names(rel_dir: str) -> set[str]:
 
 
 def origin_repo_url() -> str:
-    return reset_lib.normalize_repo_url(git("remote", "get-url", "origin").strip())
+    return reset_lib.normalize_repo_url(sh(["git", "remote", "get-url", "origin"]).strip())
+
+
+def git_remote(*args: str) -> str:
+    """fetch, ls-remote and push: authenticate as the owner of origin (never the active gh account)."""
+    return sh(["git", *reset_lib.git_remote_config(origin_repo_url()), *args])
 
 
 @dataclass
@@ -96,7 +101,7 @@ class Ctx:
 
     def fetch(self):
         if not self._fetched:
-            git("fetch", "origin", "--prune")
+            git_remote("fetch", "origin", "--prune")
             self._fetched = True
 
     def refetch(self):
@@ -323,7 +328,7 @@ def fix_git_folder_clean(ctx: Ctx):
 def remote_feature_branches() -> List[str]:
     """Every feat-* head on GitHub that a reset may delete (never main, dev or production)."""
     names = []
-    for line in sh(["git", "ls-remote", "--heads", "origin"]).splitlines():
+    for line in git_remote("ls-remote", "--heads", "origin").splitlines():
         parts = line.split()
         if len(parts) == 2 and parts[1].startswith("refs/heads/"):
             names.append(parts[1][len("refs/heads/"):])
@@ -350,7 +355,7 @@ def fix_remote_branch(ctx: Ctx):
     for name in doomed_remote:
         reset_lib.assert_feature_branch(name)
         print(f"      deleting {name} on GitHub")
-        git("push", "origin", "--delete", name)
+        git_remote("push", "origin", "--delete", name)
     for name in doomed_local:
         reset_lib.assert_feature_branch(name)
         print(f"      deleting local {name}")
@@ -444,7 +449,7 @@ def fix_revert(ctx: Ctx):
     sha, is_merge = hero
     print(f"      reverting {sha[:7]} ({'merge' if is_merge else 'single'} commit) on main")
     git(*reset_lib.revert_command(sha, is_merge)[1:])
-    git("push", "origin", "main")
+    git_remote("push", "origin", "main")
     ctx.refetch()
 
 
