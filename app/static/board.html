@@ -40,9 +40,7 @@
         </div>
         <div class="side">
           <div class="ring" style="--p:${pct}"><div><b>${mins}</b><span>min</span></div></div>
-          <div class="actions">${acked
-            ? `<button class="btn btn-close close" data-id="${esc(s.stop_id)}">Close</button>`
-            : `<button class="btn btn-ack ack" data-id="${esc(s.stop_id)}">Acknowledge${Andon.newBadge()}</button><button class="btn btn-close close" data-id="${esc(s.stop_id)}" disabled title="Acknowledge first">Close</button>`}</div>
+          <div class="actions"><button class="btn btn-close close" data-id="${esc(s.stop_id)}">Close</button></div>
         </div>
       </div>`;
     }
@@ -124,14 +122,11 @@
     }
 
     document.getElementById("cards").addEventListener("click", async e => {
-      const b = e.target.closest("button.close, button.ack");
-      if (!b || b.disabled) return;
+      const b = e.target.closest("button.close");
+      if (!b) return;
       b.disabled = true;
-      const isAck = b.classList.contains("ack");
-      const res = await fetch(`/api/stops/${encodeURIComponent(b.dataset.id)}/${isAck ? "ack" : "close"}`, isAck
-        ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acknowledged_by: "Supervisor" }) }
-        : { method: "POST" });
-      if (!res.ok) status(`Could not ${isAck ? "acknowledge" : "close"} the stop: ` + ((await res.json()).detail || res.statusText));
+      const res = await fetch(`/api/stops/${encodeURIComponent(b.dataset.id)}/close`, { method: "POST" });
+      if (!res.ok) status("Could not close the stop: " + ((await res.json()).detail || res.statusText));
       refresh().catch(offline);
     });
 

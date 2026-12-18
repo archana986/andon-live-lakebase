@@ -61,7 +61,6 @@ def test_raise_then_see_then_close(client):
     assert created.status_code == 201
     stop_id = created.json()["stop_id"]
     assert stop_id in [s["stop_id"] for s in client.get("/api/stops").json()]
-    assert client.post(f"/api/stops/{stop_id}/ack", json={"acknowledged_by": "it-test"}).status_code == 200
     closed = client.post(f"/api/stops/{stop_id}/close")
     assert closed.status_code == 200 and closed.json()["status"] == "CLOSED"
     assert stop_id not in [s["stop_id"] for s in client.get("/api/stops").json()]
@@ -71,7 +70,6 @@ def test_closing_twice_is_a_404(client):
     st = client.get("/api/stations").json()[0]["station_id"]
     rs = client.get("/api/reasons").json()[0]["reason_code"]
     stop_id = client.post("/api/stops", json={"station_id": st, "reason_code": rs}).json()["stop_id"]
-    client.post(f"/api/stops/{stop_id}/ack")
     assert client.post(f"/api/stops/{stop_id}/close").status_code == 200
     assert client.post(f"/api/stops/{stop_id}/close").status_code == 404
 
@@ -80,7 +78,6 @@ def test_quote_characters_are_stored_as_data(client):
     evil = "O'Brien\"; DROP TABLE andon.line_stops; --"
     row = client.post("/api/stops", json={"station_id": "ST-X", "reason_code": "R-X", "raised_by": evil}).json()
     assert row["raised_by"] == evil
-    client.post(f"/api/stops/{row['stop_id']}/ack", json={"acknowledged_by": evil})
     client.post(f"/api/stops/{row['stop_id']}/close")
     assert client.get("/api/stops").status_code == 200  # the table is still there
 
@@ -92,5 +89,4 @@ def test_raise_appears_within_the_board_refresh_window(client):
     stop_id = client.post("/api/stops", json={"station_id": st, "reason_code": rs}).json()["stop_id"]
     assert stop_id in [s["stop_id"] for s in client.get("/api/stops").json()]
     assert time.time() - t0 < 3
-    client.post(f"/api/stops/{stop_id}/ack")
     client.post(f"/api/stops/{stop_id}/close")
