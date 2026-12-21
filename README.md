@@ -45,6 +45,8 @@ Branch limits: [500 branches, 20 computes, 1 protected branch, restore window 2 
 
 This is the path to prove: a Git branch and a Lakebase branch with the same name, one migration, a pull request, and the CI dry run.
 
+Before using Genie Code on a feature branch, run the pre-flight in [`docs/SETUP.md`](docs/SETUP.md#before-you-paste-the-genie-code-prompt): Genie Code settings, Actions = **Ask first**, no tool marked *Always allow*, do not pick *Only auto-approve this chat*, re-run `scripts/install-skills.sh`, and never run this flow as a job or scheduled task.
+
 ```bash
 git checkout main && git pull
 git checkout -b feat-ack
@@ -100,7 +102,7 @@ Migrations are **forward only**: numbered files, never edited after they run, an
 | Symptom | Cause | Fix |
 |---|---|---|
 | The Git folder shows the wrong feature, or Genie Code wrote only part of the change | An old `feat-*` branch was picked from the list. | Create the branch from `main`, then run `scripts/reset_demo.py --check-branch feat-<name>`. See [Feature branches](docs/SETUP.md#6-feature-branches). |
-| The board still shows the old behaviour after a deploy | The bundle uploads files, but the app runs its old code until you click Deploy. | Click **Deploy** on the app, then run `scripts/reset_demo.py --check-promotion dev`. See [Ship a change](docs/SETUP.md#5-ship-a-change). |
+| The board still shows the old behaviour after a deploy | The bundle uploads files, but the app runs its old code until you click Deploy. | Click **Deploy** on the app (one click, no confirmation; the page shows "Last deploy completed N hours ago" until you click it), then run `scripts/reset_demo.py --check-promotion dev`. See [Ship a change](docs/SETUP.md#5-ship-a-change). |
 | The board looks stale or half-updated | The browser cached the old JavaScript. | Press **Cmd+Shift+R** (Ctrl+Shift+R on Windows and Linux). |
 | A command prints `Log in first` | Your CLI login has expired. | Run `databricks auth login --profile <profile>`, then start again. |
 | The board returns 500 `permission denied for schema andon` | The app moved to another branch, and its role there has no grants. | Run the migrate job and `scripts/bootstrap/grant_synced_reads.py` for that branch. |

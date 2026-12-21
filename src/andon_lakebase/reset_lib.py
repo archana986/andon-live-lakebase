@@ -512,7 +512,10 @@ OVERRIDE_FILE = "variable-overrides.json"
 # Lakebase branch names the feature check compares against (dev and production are never feature branches).
 FEATURE_CHECK_BRANCHES = ("dev", "production")
 
-_ADD_COLUMN_RE = re.compile(r"\bADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)", re.IGNORECASE)
+_ADD_CLAUSE_RE = re.compile(r"\bADD\b", re.IGNORECASE)
+_ADD_CONSTRAINT_RE = re.compile(r"\s+CONSTRAINT\b", re.IGNORECASE)
+_ADD_COLUMN_RE = re.compile(r"\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)\b", re.IGNORECASE)
+_ADD_RESERVED_TOKENS = frozenset({"IF", "NOT", "EXISTS", "COLUMN", "CHECK", "UNIQUE", "PRIMARY", "FOREIGN", "EXCLUDE"})
 
 
 def bundle_override_path(git_folder_root: str, target: str) -> str:
@@ -528,11 +531,22 @@ def bundle_overrides_bytes(catalog: str) -> bytes:
 
 
 def added_columns(sql: str) -> List[str]:
-    """Column names a migration adds with ADD COLUMN, in order and without repeats. SQL comments are ignored."""
-    text = re.sub(r"--[^\n]*", "", sql)
+    """Column names a migration adds with ADD [COLUMN], in order and without repeats.
+
+    Ignores SQL comments and ADD CONSTRAINT. Raises ResetError if any other ADD clause cannot be parsed.
+    """
+    text = re.sub(r"/\*.*?\*/", "", sql, flags=re.DOTALL)
+    text = re.sub(r"--[^\n]*", "", text)
     names: List[str] = []
-    for m in _ADD_COLUMN_RE.finditer(text):
-        name = m.group(1).lower()
+    for m in _ADD_CLAUSE_RE.finditer(text):
+        rest = text[m.end():]
+        if _ADD_CONSTRAINT_RE.match(rest):
+            continue
+        cm = _ADD_COLUMN_RE.match(rest)
+        if not cm or cm.group(1).upper() in _ADD_RESERVED_TOKENS:
+            snippet = " ".join(rest[:40].split())
+            raise ResetError(f"could not parse ADD clause: ADD {snippet}")
+        name = cm.group(1).lower()
         if name not in names:
             names.append(name)
     return names

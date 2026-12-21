@@ -507,7 +507,12 @@ def check_feature(ctx: Ctx, name: str) -> Tuple[List[str], List[str]]:
     expected: List[str] = []
     for fname in _git_folder_extras(ctx, "migrations"):
         sql = ctx.w.workspace.download(f"{root}/migrations/{fname}").read().decode("utf-8")
-        expected += [c for c in reset_lib.added_columns(sql) if c not in expected]
+        try:
+            cols = reset_lib.added_columns(sql)
+        except reset_lib.ResetError as e:
+            problems.append(f"{fname}: {e}")
+            continue
+        expected += [c for c in cols if c not in expected]
     present: dict = {}
     for branch in (name, *reset_lib.FEATURE_CHECK_BRANCHES):
         conn = ctx.conn(branch)

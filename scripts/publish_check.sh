@@ -48,9 +48,10 @@ if [ -n "$commits" ] && [ "$commits" -ne 1 ]; then
 fi
 
 # 3. Branches: exactly main.
+branches_ok=1
 branches="$(gh api --method GET --paginate "repos/$REPO/branches?per_page=100" --jq '.[].name' 2>/dev/null)" \
-  || { fail "cannot list branches for $REPO (gh api failed)"; branches=""; }
-if [ -n "$branches" ]; then
+  || { fail "cannot list branches for $REPO (gh api failed)"; branches_ok=0; }
+if [ "$branches_ok" -eq 1 ]; then
   has_main=0
   while IFS= read -r b; do
     [ -z "$b" ] && continue

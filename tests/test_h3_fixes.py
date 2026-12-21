@@ -261,6 +261,45 @@ def test_added_columns_accepts_a_plain_add_column_and_dedupes():
     assert r.added_columns(sql) == ["a"]
 
 
+def test_added_columns_matches_add_without_column_and_ignores_add_constraint():
+    sql = """
+    ALTER TABLE andon.line_stops ADD acknowledged_by text;
+    ALTER TABLE andon.line_stops ADD IF NOT EXISTS acknowledged_at timestamptz;
+    ALTER TABLE andon.line_stops ADD CONSTRAINT line_stops_ack_chk CHECK (true) NOT VALID;
+    """
+    assert r.added_columns(sql) == ["acknowledged_by", "acknowledged_at"]
+
+
+def test_added_columns_raises_on_unparseable_add_clause():
+    with pytest.raises(r.ResetError, match="could not parse ADD clause"):
+        r.added_columns('ALTER TABLE andon.line_stops ADD "quoted col" text;')
+
+
+def test_feature_check_fails_on_unparseable_add_clause(monkeypatch, capsys):
+    rd = _load_reset_demo()
+    conns = {
+        "feat-ack": FakeConn(BASE_COLS),
+        "dev": FakeConn(BASE_COLS),
+        "production": FakeConn(BASE_COLS),
+    }
+    ctx = _feature_ctx(rd, monkeypatch, "feat-ack", conns, migration='ALTER TABLE t ADD "bad" text;')
+    assert rd.run_feature_check(ctx, "feat-ack") == 1
+    out = capsys.readouterr().out
+    assert "FAIL 002_ack.sql: could not parse ADD clause" in out
+
+
+def test_feature_check_fails_when_migration_adds_zero_columns(monkeypatch, capsys):
+    rd = _load_reset_demo()
+    conns = {
+        "feat-ack": FakeConn(BASE_COLS),
+        "dev": FakeConn(BASE_COLS),
+        "production": FakeConn(BASE_COLS),
+    }
+    ctx = _feature_ctx(rd, monkeypatch, "feat-ack", conns, migration="ALTER TABLE t ADD CONSTRAINT c CHECK (true);")
+    assert rd.run_feature_check(ctx, "feat-ack") == 1
+    assert "FAIL the Git folder has no new migration that adds a column" in capsys.readouterr().out
+
+
 BASE_COLS = ["id", "status", "station_id"]
 
 
@@ -438,7 +477,7 @@ echo "$*" >> "$FAKE_GH_LOG"
 case "$*" in
   *actions/runs*) [ -n "${FAKE_GH_FAIL_RUNS:-}" ] && exit 1; printf '%s\\n' "${FAKE_GH_RUNS:-0}" ;;
   *commits*) printf '%s\\n' "${FAKE_GH_COMMITS:-1}" ;;
-  *branches*) printf '%b\\n' "${FAKE_GH_BRANCHES:-main}" ;;
+  *branches*) printf '%b\\n' "${FAKE_GH_BRANCHES-main}" ;;
 esac
 exit 0
 """
@@ -501,6 +540,12 @@ def test_publish_check_rejects_a_repo_that_is_not_owner_slash_name(gh_env):
     r_ = _publish_check("nope")
     assert r_.returncode == 1 and "'nope' is not owner/repo" in r_.stderr
     assert not gh_env.exists()
+
+
+def test_publish_check_fails_on_empty_branch_list(gh_env, monkeypatch):
+    monkeypatch.setenv("FAKE_GH_BRANCHES", "")
+    r_ = _publish_check("owner/repo")
+    assert r_.returncode == 1 and "owner/repo has no main branch" in r_.stdout
 
 
 def test_publish_check_script_is_valid_bash():
