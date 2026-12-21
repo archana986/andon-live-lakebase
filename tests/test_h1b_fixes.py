@@ -213,6 +213,7 @@ def test_reclone_refuses_when_existing_repo_url_differs(monkeypatch):
 def test_reclone_deletes_repo_object_reclones_writes_state_and_passes_check(monkeypatch, capsys):
     rd = _load_module("reset_demo", "scripts/reset_demo.py")
     monkeypatch.setattr(rd, "origin_repo_url", lambda: "https://github.com/org/andon-live-lakebase")
+    monkeypatch.setenv("BUNDLE_VAR_catalog", "test_catalog")  # the reclone writes the bundle overrides (H3 item 1)
 
     ctx = rd.Ctx.__new__(rd.Ctx)
     ctx.me = "me@example.com"

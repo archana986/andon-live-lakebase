@@ -7,6 +7,7 @@ Usage (normally through scripts/reset-demo.sh):
   python scripts/reset_demo.py --warm [--profile P]     wake both Lakebase computes
   python scripts/reset_demo.py --check-branch feat-x    read-only; prints OK when the Git folder's feat-x equals main (F1)
   python scripts/reset_demo.py --check-promotion dev    read-only; STOP when the app predates the last bundle deploy (B2)
+  python scripts/reset_demo.py --check-feature feat-x   read-only; the feature branch has the new migration's columns, dev and production do not (H3 6c)
 
 What the starting state is:
   * repo on main, equal to origin/main; Git folder on main at the same commit; no feat-* branch on GitHub
@@ -56,7 +57,22 @@ def sh(cmd: List[str], check: bool = True, cwd: Path = ROOT, env: Optional[dict]
 
 
 def git(*args: str) -> str:
-    return sh(["git", *args])
+    # ROOT is read at call time (not bound as a default), so tests can point the repo somewhere else.
+    return sh(["git", *args], cwd=ROOT)
+
+
+def _git_ok(*args: str) -> bool:
+    """True when `git <args>` exits 0. Used for yes/no questions such as `merge-base --is-ancestor`."""
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True).returncode == 0
+
+
+def catalog_from_env() -> str:
+    """The catalog the bundle needs, from BUNDLE_VAR_catalog. databricks.yml has no default for it (a scrub for the public repo)."""
+    value = os.environ.get("BUNDLE_VAR_catalog", "")
+    if not value:
+        raise SystemExit("The bundle needs your catalog. Export BUNDLE_VAR_catalog=<catalog> first "
+                         "(the same catalog you passed to scripts/setup.sh).")
+    return value
 
 
 def _origin_main_bytes(rel: str) -> bytes:
@@ -136,10 +152,8 @@ class Ctx:
 
     def bundle(self, *args: str) -> str:
         env = dict(os.environ)
-        if not env.get("BUNDLE_VAR_catalog"):
-            # databricks.yml has no default for catalog (a scrub for the public repo), so every bundle command needs it.
-            raise SystemExit("The bundle needs your catalog. Export BUNDLE_VAR_catalog=<catalog> first "
-                             "(the same catalog you passed to scripts/setup.sh).")
+        # databricks.yml has no default for catalog (a scrub for the public repo), so every bundle command needs it.
+        catalog_from_env()
         if "prod" in args:
             # The prod target needs var.deployer_sp for run_as. The environment beats the git-ignored overrides file.
             env["BUNDLE_VAR_deployer_sp"] = self.deployer_id()
@@ -160,6 +174,26 @@ def check_repo(ctx: Ctx) -> List[str]:
     if local != remote:
         problems.append(f"local main {local[:7]} differs from origin/main {remote[:7]}")
     return problems
+
+
+def fix_repo(ctx: Ctx) -> None:
+    """Bring a local main that is strictly behind origin/main up to date. Refuse anything else (H3 item 5).
+
+    The 12/18 reset failed because the local copy had not pulled a PR merged on GitHub. Fetch was not enough.
+    """
+    diverged = "local main has diverged from origin/main (or has local changes): fix it by hand"
+    ctx.fetch()
+    if git("rev-parse", "--abbrev-ref", "HEAD").strip() != "main":
+        raise reset_lib.ResetError("the local repo is not on main: check out main by hand, then run the reset again")
+    if git("status", "--porcelain", "--untracked-files=no").strip():
+        raise reset_lib.ResetError(diverged)
+    local, remote = git("rev-parse", "main").strip(), git("rev-parse", "origin/main").strip()
+    if local == remote:
+        return
+    if not _git_ok("merge-base", "--is-ancestor", "main", "origin/main"):
+        raise reset_lib.ResetError(diverged)
+    print(f"      fast-forwarding main {local[:7]} -> {remote[:7]}")
+    git("merge", "--ff-only", "origin/main")
 
 
 def check_git_folder(ctx: Ctx, with_head: bool) -> List[str]:
@@ -241,6 +275,9 @@ def fix_git_folder_reclone(ctx: Ctx) -> None:
     existing = ctx.find_git_folder()
     if existing is not None:
         reset_lib.assert_matching_repo_url(getattr(existing, "url", None), expected_url)
+    # Read the catalog before anything is deleted, so a missing value stops the reset with nothing changed (H3 item 1).
+    catalog = catalog_from_env()
+    if existing is not None:
         print(f"      deleting Git folder repo object id={existing.id} ({existing.url})")
         ctx.w.repos.delete(repo_id=existing.id)
     # GIT_CREDENTIAL_ID picks the credential for this clone. Unset keeps the workspace default.
@@ -248,6 +285,7 @@ def fix_git_folder_reclone(ctx: Ctx) -> None:
     print(f"      cloning {expected_url} into {repo_path}" + (f" with credential {credential['git_credential_id']}" if credential else ""))
     created = ctx.w.repos.create(url=expected_url, provider="gitHub", path=repo_path, **credential)
     ctx.w.repos.update(repo_id=created.id, branch="main")
+    _write_bundle_overrides(ctx, catalog)
 
     base = _git_folder_root(ctx)
     ids: dict[str, Optional[int]] = {"folder": created.id}
@@ -277,6 +315,42 @@ def fix_git_folder_reclone(ctx: Ctx) -> None:
     print(f"      wrote Git folder state to {_state_file_path(ctx)}")
     for label, obj_id in ids.items():
         print(f"      id {label}: {obj_id}")
+
+
+def _write_bundle_overrides(ctx: Ctx, catalog: str) -> None:
+    """Write {"catalog": ...} as the bundle variable override for each target in the Git folder (H3 item 1).
+
+    The UI deploy reads this file (the workspace shows "Variable overrides enabled"). The CLI docs do not say so,
+    but the 12/18 capture showed the UI reading it. The file is git-ignored, so the Git dialog stays clean.
+    """
+    import io
+
+    from databricks.sdk.service.workspace import ImportFormat
+
+    root = _git_folder_root(ctx)
+    for target in reset_lib.BUNDLE_TARGETS:
+        folder = f"{root}/.databricks/bundle/{target}"
+        ctx.w.workspace.mkdirs(folder)
+        path = f"{folder}/{reset_lib.OVERRIDE_FILE}"
+        ctx.w.workspace.upload(path, io.BytesIO(reset_lib.bundle_overrides_bytes(catalog)), format=ImportFormat.RAW, overwrite=True)
+        print(f"      wrote {path}")
+
+
+def check_bundle_overrides(ctx: Ctx) -> List[str]:
+    """Each bundle target has its variable-overrides.json in the Git folder (H3 item 1)."""
+    problems = []
+    root = _git_folder_root(ctx)
+    for target in reset_lib.BUNDLE_TARGETS:
+        try:
+            ctx.w.workspace.download(reset_lib.bundle_override_path(root, target)).read()
+        except Exception:  # noqa: BLE001 - any failure to read means the deploy cannot find it
+            problems.append(f"{target}/{reset_lib.OVERRIDE_FILE} missing: UI deploys will fail. "
+                            "Run --yes or set catalog under Configure variable overrides")
+    return problems
+
+
+def fix_bundle_overrides(ctx: Ctx) -> None:
+    _write_bundle_overrides(ctx, catalog_from_env())
 
 
 def _git_folder_extras(ctx: Ctx, rel_dir: str) -> List[str]:
@@ -415,6 +489,77 @@ def check_promotion(ctx: Ctx, target: str) -> Tuple[bool, str]:
     except Exception:  # noqa: BLE001 - no state file yet means the bundle was never deployed here
         bundle_at = None
     return reset_lib.promotion_message(app, app_at, bundle_at)
+
+
+def check_feature(ctx: Ctx, name: str) -> Tuple[List[str], List[str]]:
+    """`--check-feature NAME` (H3 6c): read-only. Returns (new columns, problems).
+
+    The new columns are the ADD COLUMN names in the migration(s) the Git folder has that origin/main lacks.
+    The feature branch must have them; dev and production must not. Each database read runs in a READ ONLY transaction.
+    """
+    reset_lib.assert_feature_branch(name)
+    ctx.fetch()
+    folder = ctx.git_folder()
+    problems = []
+    if folder.branch != name:
+        problems.append(f"the Git folder is on {folder.branch}, not {name}: switch it to {name} first")
+    root = _git_folder_root(ctx)
+    expected: List[str] = []
+    for fname in _git_folder_extras(ctx, "migrations"):
+        sql = ctx.w.workspace.download(f"{root}/migrations/{fname}").read().decode("utf-8")
+        expected += [c for c in reset_lib.added_columns(sql) if c not in expected]
+    present: dict = {}
+    for branch in (name, *reset_lib.FEATURE_CHECK_BRANCHES):
+        conn = ctx.conn(branch)
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SET TRANSACTION READ ONLY")
+                # pg_attribute (not information_schema): it lists every column, even for roles without table privileges.
+                cur.execute("SELECT attname FROM pg_attribute WHERE attrelid = 'andon.line_stops'::regclass "
+                            "AND attnum > 0 AND NOT attisdropped")
+                present[branch] = [row[0] for row in cur.fetchall()]
+            conn.rollback()
+        finally:
+            conn.close()
+    problems += reset_lib.feature_schema_problems(name, expected, present)
+    return expected, problems
+
+
+def run_feature_check(ctx: Ctx, name: str) -> int:
+    expected, problems = check_feature(ctx, name)
+    if not problems:
+        print(f"ok   {name} has {', '.join(expected)}; dev and production do not")
+        return 0
+    for p in problems:
+        print(f"FAIL {p}")
+    return 1
+
+
+def check_skill_drift(ctx: Ctx) -> Tuple[List[str], List[str]]:
+    """H3 6d, read-only: the installed skill in your user folder must equal skills/<skill>/SKILL.md byte for byte.
+
+    Returns (problems, warnings). The workspace-wide copy is only a warning: the precedence between the two copies is
+    not documented, and you may not be a workspace admin.
+    """
+    problems: List[str] = []
+    warnings: List[str] = []
+    install = "scripts/install-skills.sh -p <profile>"
+    for skill_dir in sorted(p for p in (ROOT / "skills").iterdir() if p.is_dir()):
+        skill = skill_dir.name
+        repo_bytes = (skill_dir / "SKILL.md").read_bytes()
+        user_path = f"/Workspace/Users/{ctx.me}/.assistant/skills/{skill}/SKILL.md"
+        problems += reset_lib.skill_drift_problems(skill, repo_bytes, _read_workspace_file(ctx, user_path), install)
+        ws_bytes = _read_workspace_file(ctx, f"/Workspace/.assistant/skills/{skill}/SKILL.md")
+        if ws_bytes is not None and ws_bytes != repo_bytes:
+            warnings.append(f"{skill}: the workspace-wide copy differs from skills/{skill}/SKILL.md (warning only)")
+    return problems, warnings
+
+
+def _read_workspace_file(ctx: Ctx, path: str) -> Optional[bytes]:
+    try:
+        return ctx.w.workspace.download(path).read()
+    except Exception:  # noqa: BLE001 - a missing file means "not installed"
+        return None
 
 
 def _as_utc(value) -> Optional[datetime]:
@@ -624,8 +769,9 @@ def build_steps(ctx: Ctx) -> List[Step]:
     # Delete GitHub feat-* branches BEFORE re-cloning the Git folder so the fresh clone never fetches stale feat-* refs.
     s.append(Step("no feat-* branch on GitHub or locally", lambda: check_remote_branch(ctx), lambda: fix_remote_branch(ctx)))
     s.append(Step("002 reverted on main", lambda: check_revert(ctx), lambda: fix_revert(ctx)))
-    s.append(Step("repo equals origin/main", lambda: check_repo(ctx), lambda: ctx.fetch()))
+    s.append(Step("repo equals origin/main", lambda: check_repo(ctx), lambda: fix_repo(ctx)))
     s.append(Step("Git folder freshly cloned", lambda: check_git_folder_fresh(ctx), lambda: fix_git_folder_reclone(ctx), always_fix=True))
+    s.append(Step("Git folder has bundle variable overrides", lambda: check_bundle_overrides(ctx), lambda: fix_bundle_overrides(ctx)))
     s.append(Step("Git folder at origin/main", lambda: check_git_folder(ctx, True), lambda: fix_git_folder(ctx)))
     s.append(Step("Git folder has no leftover edits", lambda: check_git_folder_clean(ctx), lambda: fix_git_folder_clean(ctx)))
     for t in ("dev", "prod"):
@@ -640,7 +786,7 @@ def build_steps(ctx: Ctx) -> List[Step]:
     return s
 
 
-def run_check(ctx: Ctx, include_promotion: bool = False) -> int:
+def run_check(ctx: Ctx, include_promotion: bool = False, include_skills: bool = False) -> int:
     bad = 0
     for step in build_steps(ctx):
         problems = step.check()
@@ -654,6 +800,15 @@ def run_check(ctx: Ctx, include_promotion: bool = False) -> int:
             ok, line = check_promotion(ctx, t)
             print(f"{'ok  ' if ok else 'FAIL'} {t}: {line}")
             bad += not ok
+    if include_skills:
+        # H3 6d: the installed Genie Code skills must match the repo. Only --check asks for this (read-only).
+        problems, warnings = check_skill_drift(ctx)
+        print(f"{'ok  ' if not problems else 'FAIL'} installed Genie Code skills match skills/")
+        for p in problems:
+            print(f"       - {p}")
+        for w in warnings:
+            print(f"warn  {w}")
+        bad += bool(problems)
     print("Starting state OK" if not bad else f"Starting state NOT OK ({bad} checks failed)")
     return 1 if bad else 0
 
@@ -673,7 +828,11 @@ def run_reset(ctx: Ctx, execute: bool) -> int:
             print("       - refreshing for a clean workspace copy")
         if not execute:
             continue
-        step.fix()
+        try:
+            step.fix()
+        except reset_lib.ResetError as e:
+            print(f"STOP {step.name}: {e}")
+            return 1
         after = step.check()
         if after:
             print(f"FAILED {step.name}: still " + "; ".join(after))
@@ -695,6 +854,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     mode.add_argument("--warm", action="store_true", help="wake both Lakebase computes")
     mode.add_argument("--check-branch", metavar="NAME", help="read-only: the Git folder's feat-NAME must equal main (F1)")
     mode.add_argument("--check-promotion", metavar="TARGET", choices=sorted(TARGETS), help="read-only: the app must run code from after the last bundle deploy (B2)")
+    mode.add_argument("--check-feature", metavar="NAME", help="read-only: the feature branch has the new migration's columns; dev and production do not (H3 6c)")
     args = ap.parse_args(argv)
     try:
         # B6: the first call of every mode is an authenticated one. An expired login stops here, before anything runs.
@@ -707,7 +867,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         warm(ctx)
         return 0
     if args.check:
-        return run_check(ctx, include_promotion=True)
+        return run_check(ctx, include_promotion=True, include_skills=True)
+    if args.check_feature:
+        try:
+            return run_feature_check(ctx, args.check_feature)
+        except reset_lib.ResetError as e:
+            print(f"STOP: {e}")
+            return 2
     if args.check_branch:
         try:
             line = check_feature_branch(ctx, args.check_branch)

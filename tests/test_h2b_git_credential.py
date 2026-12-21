@@ -61,6 +61,7 @@ def test_reclone_passes_the_chosen_credential_to_repos_create(monkeypatch):
     rd = _load_reset_demo()
     monkeypatch.setattr(rd, "origin_repo_url", lambda: "https://github.com/example-owner/andon-live-lakebase")
     monkeypatch.setenv("GIT_CREDENTIAL_ID", "1234567")
+    monkeypatch.setenv("BUNDLE_VAR_catalog", "test_catalog")  # the reclone writes the bundle overrides (H3 item 1)
     ctx = _ctx_with_no_existing_folder(rd)
     rd.fix_git_folder_reclone(ctx)
     kwargs = ctx.w.repos.create.call_args.kwargs
@@ -72,6 +73,7 @@ def test_reclone_without_the_variable_uses_the_workspace_default(monkeypatch):
     rd = _load_reset_demo()
     monkeypatch.setattr(rd, "origin_repo_url", lambda: "https://github.com/example-owner/andon-live-lakebase")
     monkeypatch.delenv("GIT_CREDENTIAL_ID", raising=False)
+    monkeypatch.setenv("BUNDLE_VAR_catalog", "test_catalog")  # the reclone writes the bundle overrides (H3 item 1)
     ctx = _ctx_with_no_existing_folder(rd)
     rd.fix_git_folder_reclone(ctx)
     assert "git_credential_id" not in ctx.w.repos.create.call_args.kwargs

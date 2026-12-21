@@ -502,3 +502,61 @@ def assert_safe_to_push_main(run: Runner) -> None:
     ahead = run(["git", "rev-list", "origin/main..main"]).split()
     if ahead:
         raise ResetError(f"main has {len(ahead)} commits not on origin/main; push them first (the reset pushes only its revert)")
+
+
+# ---- H3: bundle variable overrides, feature-branch schema check, installed-skill drift --------
+
+# The bundle targets a UI deploy runs against (databricks.yml: dev and prod).
+BUNDLE_TARGETS = ("dev", "prod")
+OVERRIDE_FILE = "variable-overrides.json"
+# Lakebase branch names the feature check compares against (dev and production are never feature branches).
+FEATURE_CHECK_BRANCHES = ("dev", "production")
+
+_ADD_COLUMN_RE = re.compile(r"\bADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)", re.IGNORECASE)
+
+
+def bundle_override_path(git_folder_root: str, target: str) -> str:
+    """Where the Git folder keeps the bundle's variable overrides for one target (git-ignored)."""
+    return f"{git_folder_root}/.databricks/bundle/{target}/{OVERRIDE_FILE}"
+
+
+def bundle_overrides_bytes(catalog: str) -> bytes:
+    """The override file the bundle reads: a flat {"catalog": "<value>"}, with no `variables` wrapper."""
+    if not catalog or not catalog.strip():
+        raise ResetError("catalog is empty: export BUNDLE_VAR_catalog=<catalog> first")
+    return (json.dumps({"catalog": catalog}, indent=2) + "\n").encode()
+
+
+def added_columns(sql: str) -> List[str]:
+    """Column names a migration adds with ADD COLUMN, in order and without repeats. SQL comments are ignored."""
+    text = re.sub(r"--[^\n]*", "", sql)
+    names: List[str] = []
+    for m in _ADD_COLUMN_RE.finditer(text):
+        name = m.group(1).lower()
+        if name not in names:
+            names.append(name)
+    return names
+
+
+def feature_schema_problems(feature: str, expected: List[str], present: Dict[str, List[str]]) -> List[str]:
+    """--check-feature: the feature branch has every column the new migration adds; dev and production have none."""
+    if not expected:
+        return ["the Git folder has no new migration that adds a column"]
+    problems = []
+    missing = [c for c in expected if c not in present.get(feature, [])]
+    if missing:
+        problems.append(f"{feature} is missing {', '.join(missing)}")
+    for branch in FEATURE_CHECK_BRANCHES:
+        extra = [c for c in expected if c in present.get(branch, [])]
+        if extra:
+            problems.append(f"{branch} already has {', '.join(extra)} (it must not)")
+    return problems
+
+
+def skill_drift_problems(skill: str, repo_bytes: bytes, installed: Optional[bytes], install_cmd: str) -> List[str]:
+    """One installed skill copy must equal the repo copy byte for byte."""
+    if installed is None:
+        return [f"{skill}: not installed in your folder; run {install_cmd}"]
+    if installed != repo_bytes:
+        return [f"{skill}: installed copy differs from skills/{skill}/SKILL.md; run {install_cmd}"]
+    return []
