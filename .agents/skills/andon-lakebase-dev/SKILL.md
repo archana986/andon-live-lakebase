@@ -20,11 +20,12 @@ These never bend, even if the user asks.
 4. **Deploy only `andon-live-dev`.** Never deploy `andon-live`. Do not deploy during a feature task unless the user asks: the dev app is bound to the `dev` branch, which does not have the new migration until the change is promoted.
 5. **Adding a CHECK constraint to an existing table with data: use `NOT VALID`.** Existing rows may break the new rule, and a plain `ADD CONSTRAINT ... CHECK` scans the whole table and fails, or holds a lock while it scans. `NOT VALID` skips the existing rows and still enforces the rule for every new or updated row. Do not backfill old data to make a constraint pass. A constraint that only compares columns the same migration just added, where every existing row satisfies it (for example both columns are NULL), can stay plain.
 6. **Migrations are forward only.** Add a new numbered file under `migrations/`. Never edit an applied file and never write a down migration.
-7. **Do not ask a confirmation question before running a command on the feature branch the user named.** State what you are about to do in one line, show the diff, and run it. Confirmation questions time out after about 10 seconds.
+7. **Don't ask a chat question (they time out). Use checkpoints instead:** at each checkpoint, say what you did, list the files, and **end your turn**. Continue only when the user replies with the checkpoint word. Every tool call is approved by the user on its approval card. Never ask them to turn on Auto-approve or Always allow.
 8. **Work only when the Git folder is on the Git branch whose name matches the Lakebase branch** (for example `feat-ack` in both). Check the Git branch first (step 1). If it is `main`, or anything else that does not match, stop and tell the user to switch the Git folder to the feature branch in the Git folder menu. A human commits and pushes. Never commit or push yourself.
 9. **Edit only inside the Git folder, and only `app/`, `migrations/` and `tests/`.** Do not edit `src/`, `resources/`, `notebooks/`, `scripts/`, `skills/`, `databricks.yml` or this skill unless the user asks for that file by name.
 10. **No `DROP`, `TRUNCATE`, `GRANT`, `REVOKE` or `CREATE ROLE` in a migration, and never change a role.** If the feature seems to need one, stop and ask the user.
 11. **Never delete files or folders** (no `rm`, `shutil.rmtree`, `os.remove`, `Path.unlink`). The platform stops code that deletes and asks the user to confirm, which wastes the user's time. Run tests in place with `pytest -p no:cacheprovider --basetemp=/tmp/andon-pytest` (a scratch folder under `/tmp`, or under the Git folder if `/tmp` is not writable), and leave temp files where they are. Do not copy the repo to a temp folder to test it.
+12. **Never execute, import or apply a file that has unaccepted changes.** Accept all is not an execution gate, so you are the gate. Wait for the user to reply `apply` at CHECKPOINT 1.
 
 ## Step 0: install the packages first
 
@@ -81,16 +82,38 @@ else:
     print("Created branch:", BRANCH)
 ```
 
-## Step 3: write the migration
+## Step 3: write the migration (files only, do not apply)
 
 - New file `migrations/NNN_<what>.sql` in the Git folder, where NNN is the next number after the highest existing file.
 - Make it idempotent: `ADD COLUMN IF NOT EXISTS`, and guard constraints with a check on `pg_constraint`.
 - Do not write `BEGIN`, `COMMIT` or `SET ROLE`. The runner wraps each file in one transaction and runs it as the schema owner.
 - Follow hard rule 5 for every CHECK constraint on `andon.line_stops`. That table already has rows.
+- Write the file and stop here. Nothing runs against Lakebase in this step.
 
-## Step 4: show the diff, then apply to ONE branch
+## Step 4: write the app and the test (files only, do not run anything)
 
-Show the migration file and the other changed files first. Then apply it with the helper that ships in the repo. It refuses `production`, and it checks that the endpoint it connects to belongs to the branch you named.
+- Change only files under `app/` (`app.py`, `static/`). Keep each change small and obvious.
+- The board card is the single function `renderCard` in `static/board.html`. Its look is already styled for the states you will add (`acked`, `old`, `new`, `.btn-ack`), so write markup that uses those class names, and put `${Andon.newBadge()}` inside a button that exposes a feature from the newest migration (it shows a NEW badge for 24 hours and then nothing). Use `esc()` for every value. Do not add colors or styles: `static/style.css` has the tokens.
+- Add a test under `tests/` that runs against the feature branch, in a transaction that is rolled back, and that covers the happy path, the edge case and the failure path. Write it now; run it in Step 5.
+
+### Step 4 checklist: the Acknowledge button must show up after deploy
+
+The board only shows a button that `renderCard` writes and the API feeds. Tick every line before CHECKPOINT 1. If one is missing, the button will not appear after deploy.
+
+1. `app.py`, `open_stops()`: the `SELECT` lists the new columns (`acknowledged_by, acknowledged_at`). `renderCard` already reads `s.acknowledged_at` to set `acked`; without these columns it is always false.
+2. `app.py`: a new `POST /api/stops/{stop_id}/ack` that sets `acknowledged_by` and `acknowledged_at = now()` only `WHERE status = 'OPEN' AND acknowledged_at IS NULL`, and returns 409 if no row changed.
+3. `app.py`, `close_stop()`: add `AND acknowledged_at IS NOT NULL` and return 409 "Acknowledge the stop before closing it" for an open, unacknowledged stop. Keep 404 for a stop that is not open.
+4. `board.html`, `renderCard`, the `actions` div only: if `acked`, show Close. If not, show `<button class="btn btn-ack ack" data-id="${esc(s.stop_id)}">Acknowledge${Andon.newBadge()}</button>` and a Close button with `disabled title="Acknowledge first"`. Do not change any other part of the card.
+5. `board.html`, the click handler on `#cards`: match `button.close, button.ack`, ignore disabled buttons, and POST to `/ack` (body `{"acknowledged_by": "Supervisor"}`) or `/close`.
+6. Self-check by reading the files back: `board.html` contains `btn-ack` and `Andon.newBadge()`, and `app.py` contains `/ack` and `acknowledged_at` in `open_stops`. Print the result of this check.
+
+## CHECKPOINT 1: review the files, then wait
+
+Say what you wrote, and list every file from Steps 3 and 4 with its diff. Then tell the user: "Review the diffs in the Git folder, click **Accept all**, then reply `apply`." **End your turn here.** Do not run the migration, the test, or any other command against Lakebase until the user replies `apply`.
+
+## Step 5: apply to ONE branch, then run the test (only after `apply`)
+
+Apply the migration with the helper that ships in the repo. It refuses `production`, and it checks that the endpoint it connects to belongs to the branch you named. Then run the test from Step 4 on the feature branch.
 
 ```python
 import sys
@@ -109,33 +132,21 @@ print("applied:", migrate_lib.apply_pending(conn, migrations))
 conn.close()
 ```
 
-## Step 5: edit the app and prove it with a test
-
-- Change only files under `app/` (`app.py`, `static/`). Keep each change small and obvious.
-- The board card is the single function `renderCard` in `static/board.html`. Its look is already styled for the states you will add (`acked`, `old`, `new`, `.btn-ack`), so write markup that uses those class names, and put `${Andon.newBadge()}` inside a button that exposes a feature from the newest migration (it shows a NEW badge for 24 hours and then nothing). Use `esc()` for every value. Do not add colors or styles: `static/style.css` has the tokens.
-- Add a test under `tests/` that runs against the feature branch, in a transaction that is rolled back, and that covers the happy path, the edge case and the failure path.
-- Run it and show the result. Do not skip a failing test.
-
-### Step 5 checklist: the Acknowledge button must show up after deploy
-
-The board only shows a button that `renderCard` writes and the API feeds. Tick every line before Step 6. If one is missing, the button will not appear after deploy.
-
-1. `app.py`, `open_stops()`: the `SELECT` lists the new columns (`acknowledged_by, acknowledged_at`). `renderCard` already reads `s.acknowledged_at` to set `acked`; without these columns it is always false.
-2. `app.py`: a new `POST /api/stops/{stop_id}/ack` that sets `acknowledged_by` and `acknowledged_at = now()` only `WHERE status = 'OPEN' AND acknowledged_at IS NULL`, and returns 409 if no row changed.
-3. `app.py`, `close_stop()`: add `AND acknowledged_at IS NOT NULL` and return 409 "Acknowledge the stop before closing it" for an open, unacknowledged stop. Keep 404 for a stop that is not open.
-4. `board.html`, `renderCard`, the `actions` div only: if `acked`, show Close. If not, show `<button class="btn btn-ack ack" data-id="${esc(s.stop_id)}">Acknowledge${Andon.newBadge()}</button>` and a Close button with `disabled title="Acknowledge first"`. Do not change any other part of the card.
-5. `board.html`, the click handler on `#cards`: match `button.close, button.ack`, ignore disabled buttons, and POST to `/ack` (body `{"acknowledged_by": "Supervisor"}`) or `/close`.
-6. Self-check by reading the files back: `board.html` contains `btn-ack` and `Andon.newBadge()`, and `app.py` contains `/ack` and `acknowledged_at` in `open_stops`. Print the result of this check.
-
-After the human deploys, the old board can stay in the browser cache. Tell them to press Cmd+Shift+R on the board tab.
+Run the test and print its summary line. Do not skip a failing test; if it fails, stop and report the output.
 
 ## Step 6: prove the isolation
 
 Query `information_schema.columns` for `andon.line_stops` on the feature branch and on `dev`, read only. The feature branch has the new columns, `dev` does not. Use `lakebase_conn.primary_endpoint(w, "andon-live", "dev")` for `dev`, and do not connect to production for this.
 
+## CHECKPOINT 2: print the raw output, then wait
+
+Print the raw output, not a summary of it: the `apply_pending` result, the pytest summary line, and the Step 6 `information_schema` rows for the feature branch and for `dev`. Then say: "Verify with `scripts/reset_demo.py --check-feature feat-<name>`. Reply `verify` when it prints `ok`." **End your turn here.**
+
+After the human deploys, the old board can stay in the browser cache. Tell them to press Cmd+Shift+R on the board tab.
+
 ## Step 7: hand back to the human
 
-Say which files changed, and that the human reviews them in the Git folder, commits to the feature branch, and pushes. Do not run git yourself.
+Only after the user replies `verify`. Say which files changed, and that the human reviews them in the Git folder, commits to the feature branch, and pushes. Do not run git yourself.
 
 ## Deploying the dev app (only when asked)
 

@@ -63,7 +63,7 @@ def test_dev_skill_has_the_hard_rules():
         "Never delete a branch you did not create",
         "Always show the diff",
         "Deploy only `andon-live-dev`",
-        "Do not ask a confirmation question",
+        "Don't ask a chat question",
         "Git branch whose name matches the Lakebase branch",
         "If it is `main`",
         "Never commit or push yourself",
@@ -118,8 +118,11 @@ RULE_TOPICS = {
     "show the diff": ("Always show the diff", "Show the diff before you apply"),
     "edit only three folders": ("`app/`, `migrations/` and `tests/`", "`app/`, `migrations/` and `tests/`"),
     "never delete files": ("Never delete files or folders", "Never delete files or folders"),
+    "checkpoints, not chat questions": ("Don't ask a chat question", "Don't ask a chat question"),
+    "unaccepted changes never run": ("Never execute, import or apply a file that has unaccepted changes",
+                                     "Never execute, import or apply a file that has unaccepted changes"),
 }
-ONLY_IN_SKILL = {"Do not ask a confirmation question"}
+ONLY_IN_SKILL = set()  # H3 6a: the confirmation rule is now a checkpoint rule that AGENTS.md states too
 ONLY_IN_AGENTS = {"No passwords or tokens in files"}
 
 
@@ -202,12 +205,28 @@ def test_install_dry_run_changes_nothing(fake_cli):
     assert r.returncode == 0, r.stderr
     calls = log.read_text().splitlines()
     assert all(c.startswith("current-user") for c in calls)
-    assert r.stdout.count("[dry-run]") == 4  # two skills, two destinations
+    assert r.stdout.count("[dry-run]") == 2  # two skills, your user folder only (the default)
 
 
-def test_install_copies_both_skills_to_user_and_workspace_folders(fake_cli):
+def test_install_copies_both_skills_to_the_user_folder_by_default(fake_cli):
     env, log = fake_cli
     r = _run(["-p", "p"], env)
+    assert r.returncode == 0, r.stderr
+    calls = log.read_text()
+    for skill in SKILLS:
+        assert f"/Users/someone@example.com/.assistant/skills/{skill}/SKILL.md" in calls
+    assert calls.count("--overwrite") == 2
+
+
+def test_install_default_never_touches_the_workspace_wide_folder(fake_cli):
+    env, log = fake_cli
+    assert _run(["-p", "p"], env).returncode == 0
+    assert "/Workspace/.assistant" not in log.read_text()
+
+
+def test_install_workspace_flag_adds_the_workspace_wide_copy(fake_cli):
+    env, log = fake_cli
+    r = _run(["-p", "p", "--workspace"], env)
     assert r.returncode == 0, r.stderr
     calls = log.read_text()
     for skill in SKILLS:
@@ -216,10 +235,59 @@ def test_install_copies_both_skills_to_user_and_workspace_folders(fake_cli):
     assert calls.count("--overwrite") == 4
 
 
-def test_install_user_only_never_touches_the_workspace_folder(fake_cli):
+def test_install_imports_the_skill_bytes_unchanged(fake_cli):
+    env, log = fake_cli
+    assert _run(["-p", "p"], env).returncode == 0
+    imports = [c for c in log.read_text().splitlines() if c.startswith("workspace import")]
+    assert imports and all("--format RAW" in c for c in imports)
+    assert all("--format AUTO" not in c for c in imports)
+
+
+def test_install_accepts_the_old_user_only_flag_as_the_default(fake_cli):
     env, log = fake_cli
     assert _run(["-p", "p", "--user-only"], env).returncode == 0
     assert "/Workspace/.assistant" not in log.read_text()
+
+
+# ---- H3 6a/6b: checkpoints, not chat questions; unaccepted changes never run -----------------
+
+CHECKPOINT_WORDS = ["`apply`", "`verify`"]
+
+
+def test_both_checkpoint_words_are_in_the_dev_skill():
+    t = _read("skills/andon-lakebase-dev/SKILL.md")
+    assert "CHECKPOINT 1" in t and "CHECKPOINT 2" in t
+    for word in CHECKPOINT_WORDS:
+        assert word in t, word
+    assert t.index("## CHECKPOINT 1") < t.index("## Step 5: apply") < t.index("## CHECKPOINT 2")
+
+
+def test_the_migration_is_applied_only_after_checkpoint_one():
+    t = _read("skills/andon-lakebase-dev/SKILL.md")
+    assert t.index("## Step 3: write the migration") < t.index("## CHECKPOINT 1")
+    assert t.index("## CHECKPOINT 1") < t.index("apply_pending(conn, migrations)")
+    assert "Nothing runs against Lakebase in this step." in t
+
+
+def test_unaccepted_changes_rule_and_auto_approve_rule_are_in_the_skill_and_agents_md():
+    for rel in ["skills/andon-lakebase-dev/SKILL.md", "AGENTS.md"]:
+        t = _read(rel)
+        assert "Never execute, import or apply a file that has unaccepted changes" in t, rel
+        assert "Accept all is not an execution gate" in t, rel
+        assert "Never ask them to turn on Auto-approve or Always allow" in t or \
+            "Never ask the user to turn on Auto-approve or Always allow" in t, rel
+        assert "Don't ask a chat question" in t, rel
+
+
+def test_guardrail_says_when_a_tool_ran_without_an_approval_card():
+    t = _read("skills/andon-live-guardrails/SKILL.md")
+    assert "If a tool runs without an approval card, say so in your next message" in t
+
+
+def test_the_dev_skill_renumbered_its_step_four_checklist():
+    t = _read("skills/andon-lakebase-dev/SKILL.md")
+    assert "### Step 4 checklist" in t and "Step 5 checklist" not in t
+    assert "Use the Step 4 checklist in the dev skill" in _read("AGENTS.md")
 
 
 def test_install_rejects_unknown_arguments(fake_cli):

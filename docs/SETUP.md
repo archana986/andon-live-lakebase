@@ -122,11 +122,13 @@ Open `andon-live-dev` and `andon-live` once each from the Apps page. The browser
 
 Use this order after a pull request is merged to `main`. It is the same order for dev and for production:
 
-1. **Git folder.** Switch it to `main` and choose **Pull**.
-2. **Bundle deploy.** `databricks bundle deploy -t dev -p <profile>`, then `-t prod` for production. This uploads the files and the jobs. The running app still serves the old code.
-3. **Migrate job.** Run it now: `databricks bundle run migrate -t dev -p <profile>`. For production: `databricks bundle run migrate -t prod -p <profile> --params confirm_prod=yes`. Production runs as the deployer service principal.
-4. **App Deploy.** On the app's page, click Deploy. Or run `databricks bundle run andon_live -t dev -p <profile>` (and `-t prod`). Until you do this, the app keeps running the old code.
+1. **Git folder.** Switch it to `main` and choose **Pull**. If the dialog asks *Switch to the main branch?*, click **Switch branch anyway**. If it asks *Proceed with pulling?*, click **Pull anyway**.
+2. **Bundle deploy.** `databricks bundle deploy -t dev -p <profile>`, then `-t prod` for production. This uploads the files and the jobs. The running app still serves the old code. From the workspace UI, see the note below.
+3. **Migrate job.** Run it now: `databricks bundle run migrate -t dev -p <profile>`. For production: `databricks bundle run migrate -t prod -p <profile> --params confirm_prod=yes`. Production runs as the deployer service principal. In the UI: **Run now ▾**, then **Run now with different settings**, click the pencil next to `confirm_prod`, type `yes`, and click **Run**. The run's creator is the deployer service principal, not you.
+4. **App Deploy.** On the app's page, click Deploy. It has no confirmation dialog: one click. The page shows *Last deploy completed N hours ago* until you click it. Or run `databricks bundle run andon_live -t dev -p <profile>` (and `-t prod`). Until you do this, the app keeps running the old code.
 5. **Board.** Open the board and press **Cmd+Shift+R** (Ctrl+Shift+R on Windows and Linux). This reloads the page without the browser cache.
+
+**UI deploys need the catalog once.** If you deploy from the workspace UI (`databricks.yml`, then Deployments, then Deploy), the Deploy dialog shows **Variable overrides enabled · Configure variable overrides**. Open it and set `catalog` to your catalog. Without it the deploy fails with `no value assigned to required variable catalog`. `scripts/reset_demo.py --yes` writes the same value to `.databricks/bundle/dev/variable-overrides.json` and `.databricks/bundle/prod/variable-overrides.json` in the Git folder, so after a reset there is nothing to set. The UI reads that file; the CLI documentation does not describe it.
 
 Check it:
 
@@ -142,7 +144,7 @@ Each prints `OK` when the app was deployed after the last bundle deploy. Otherwi
 A feature has one name in Git and in Lakebase, for example `feat-ack`.
 
 1. In the Git folder, create the branch **from `main`**. Never pick an existing `feat-*` branch from the list. An old branch can still carry code from a previous attempt.
-2. In Lakebase, create a branch from `dev` with a time-to-live, for example 1 day.
+2. In Lakebase, create a branch from `dev` with a time-to-live, for example 1 day. In the Lakebase UI, **New Branch** sets the parent to **production** by default. Change it to **dev**. A *Connection details for your new branch* pop-up appears; click **Close**.
 3. Check the Git folder before you write code:
 
    ```
@@ -152,6 +154,18 @@ A feature has one name in Git and in Lakebase, for example `feat-ack`.
    It prints `OK: feat-ack = main (<sha7>)`, or `STOP: feat-ack is at <sha7>, main is at <sha7>; delete the branch and create it again`.
 
 Rules for the coding agent live in `AGENTS.md` and `skills/andon-lakebase-dev`. A new feature must start from `main`. If `app/app.py` already has the `/ack` route or `migrations/002_ack.sql` exists, the branch already has the feature and is not a fresh start.
+
+If **Commit & Push** fails once with `Error pushing changes … returned error: 503`, click **Commit & Push** again.
+
+### Before you paste the Genie Code prompt
+
+- Genie Code settings, **Actions**: choose **Ask first**. No tool is marked *Always allow*. On an approval card, do not pick *Only auto-approve this chat*.
+- Re-run `scripts/install-skills.sh -p <profile>`. The installed skills in your user folder must match the repo; `scripts/reset_demo.py --check` reports them.
+- Never run this flow as a Genie Code job or a scheduled task. Those always auto-approve.
+
+The skills and `AGENTS.md` keep the agent on track. They are guidance, not a security control: the database grants stop production writes, and you approve each step.
+
+After the agent writes the migration and the app, `scripts/reset_demo.py --check-feature feat-<name>` (read only) confirms the feature branch has the new columns and that `dev` and production do not.
 
 ## 7. Branch limits
 

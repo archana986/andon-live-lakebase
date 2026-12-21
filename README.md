@@ -35,6 +35,8 @@ scripts/setup.sh -p <profile> --catalog <catalog> --dry-run
 scripts/setup.sh -p <profile> --catalog <catalog>
 ```
 
+Deploying from the workspace UI instead of the CLI? Set `catalog` once under **Configure variable overrides** in the Deploy dialog. See [Ship a change](docs/SETUP.md#5-ship-a-change).
+
 The script stops at the first failure and tells you what to do. A service principal, the database, and the owner role are person steps: the script prints the exact command and stops. Run it again after each one. The full notes are in [`docs/SETUP.md`](docs/SETUP.md).
 
 Branch limits: [500 branches, 20 computes, 1 protected branch, restore window 2 to 30 days](docs/SETUP.md#7-branch-limits).
@@ -91,7 +93,7 @@ Migrations are **forward only**: numbered files, never edited after they run, an
 
 - **No passwords anywhere.** Each app and each job has its own service principal, and the platform gives it a short-lived OAuth token (see `app/db.py`).
 - **The protected branch stops deletes, and grants stop writes.** Production is written only by the deployer service principal. The dev app role has zero grants on production.
-- **Genie Code is kept on feature branches.** Its skills and `AGENTS.md` forbid production, and the database grants enforce it.
+- **Genie Code is kept on feature branches.** Its skills and `AGENTS.md` forbid production, and the database grants enforce it. The skills keep the agent on track, the **database grants** stop production writes, and **you** approve each step. The skill on its own is not a security control.
 
 ## What can go wrong
 

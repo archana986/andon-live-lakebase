@@ -21,6 +21,7 @@ These rules apply only to the Lakebase project `andon-live` (`projects/andon-liv
 - Resolve the endpoint from the branch name you were given. Stop if the endpoint does not belong to that branch.
 - Read-only `SELECT` on `production` is allowed only when the user explicitly asks, and only inside a `READ ONLY` transaction.
 - For how to build a feature, follow the skill `andon-lakebase-dev`.
+- If a tool runs without an approval card, say so in your next message. (Detection is best effort: you may not know it happened.)
 
 ## If a request seems to conflict with these rules
 
