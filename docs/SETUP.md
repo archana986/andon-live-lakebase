@@ -227,6 +227,7 @@ When you no longer need the pull-request dry run:
 | Computes suspend when idle | The dev compute suspends after its idle timeout (see `resources/lakebase.yml`). The first request can take a few seconds. | Run `scripts/warm.sh` before a demo. |
 | A protected branch does not block writes | `production` cannot be deleted or reset, but writes are controlled by Postgres grants. | The dev app role has zero grants on production. |
 | Moving an app to another branch drops its grants | The app's role on the new branch has only CONNECT and CREATE. The board returns 500 `permission denied for schema andon`. | Run the migrate job and `scripts/bootstrap/grant_synced_reads.py` for that branch, then `scripts/verify_app_privileges.py <branch>`. |
+| Repointing an app to another branch takes about 15 to 50 seconds | The recovery notebook does not print RUNNING. | Wait until Apps shows **Running** for the app (about 15 to 50 s), then reload the board. |
 | Synced tables need a person | The deployer service principal cannot grant on them. | Step 10 above. |
 | No reset command for branches in CLI 1.17 | You cannot reset a branch from a script. | Use the Lakebase UI (branch, **Reset from parent**) or recreate the branch. Never reset `dev` after the dev app exists, because the reset replaces the app's role. |
 | Top-level `permissions` also apply to resources | Deploys print `Warning: ... already has permissions set`. | Expected. Keep the explicit entries. |

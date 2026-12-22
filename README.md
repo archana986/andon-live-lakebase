@@ -21,6 +21,18 @@ The repo shows one full change loop on a real feature, "a stop must be acknowled
 
 ## Run it yourself
 
+The step-by-step tutorial is in `tutorial/`. Follow the chapters in order. Each one ends with a check:
+
+- [00 Overview](tutorial/00_overview.ipynb)
+- [01 Setup](tutorial/01_setup.ipynb)
+- [02 Branch the code and the data](tutorial/02_branch_code_and_data.ipynb)
+- [03 The agent builds the feature](tutorial/03_agent_builds_the_feature.ipynb)
+- [04 Review and promote](tutorial/04_review_and_promote.ipynb)
+- [05 Recover point in time](tutorial/05_recover_point_in_time.ipynb)
+- [06 Reset and cleanup](tutorial/06_reset_and_cleanup.ipynb)
+
+The slides are in [docs/deck.pdf](docs/deck.pdf).
+
 Two values, and nothing else is yours to invent. `<profile>` is the Databricks CLI profile you sign in with. `<catalog>` is a Unity Catalog catalog you can create schemas in. Project and app names stay `andon-live`.
 
 ```bash
@@ -123,6 +135,7 @@ resources/            Lakebase project, branches, computes, synced tables, jobs,
 app/                  FastAPI app: operator view, supervisor board, branches view, db.py (OAuth tokens)
 migrations/           numbered, forward-only SQL (001_init.sql, 002_ack.sql on feature branches)
 notebooks/            source data, migrate, seed, point-in-time recovery (.ipynb)
+tutorial/             step-by-step tutorial notebooks, 00 to 06, with screenshots in tutorial/images/
 src/andon_lakebase/   shared helpers: connections, migrate runner, seed, recovery, reset, CI checks
 skills/               Genie Code skills (also in .agents/skills/ for local agents)
 AGENTS.md             rules for any coding agent in this repo
