@@ -104,12 +104,13 @@ def own_role_name(w, br: str) -> str:
     raise SetupStop(f"No Postgres role for {me} on {br}. Only the project owner can do this step.")
 
 
+def _databases(w, br: str):
+    return list(w.postgres.list_databases(parent=branch(br)))
+
+
 def has_database(w, br: str, db: str = "andon") -> bool:
-    for d in w.postgres.list_databases(parent=branch(br)):
-        pg = getattr(d.spec, "postgres_database", None) if d.spec else None
-        if d.name.endswith(f"/databases/{db}") or pg == db:
-            return True
-    return False
+    """True when the branch has the database with resource id `db` (the id the apps bind to)."""
+    return any(d.name.endswith(f"/databases/{db}") for d in _databases(w, br))
 
 
 def ensure_database(w, br: str, db: str = "andon") -> str:
@@ -117,6 +118,12 @@ def ensure_database(w, br: str, db: str = "andon") -> str:
 
     if has_database(w, br, db):
         return f"{br} has the {db} database"
+    other = [d.name for d in _databases(w, br) if getattr(d.status, "postgres_database", None) == db]
+    if other:
+        raise SetupStop(
+            f"{br} has a Postgres database named {db} under another id ({other[0].rsplit('/', 1)[-1]}), so the app "
+            f"can't bind to it. It is made when the synced lookup lists are deployed before setup creates the database. "
+            f"Delete the synced tables and that database, then run this notebook again.")
     role = own_role_name(w, br)
     op = w.postgres.create_database(
         parent=branch(br),
