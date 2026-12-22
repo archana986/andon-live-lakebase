@@ -49,11 +49,10 @@ variables:
   deployer_sp:
     description: >-
       Application (client) ID of the andon-live-deployer service principal.
-      Used by the prod target only, so it is empty by default. Supply it for
-      prod with BUNDLE_VAR_deployer_sp or the git-ignored file
-      .databricks/bundle/prod/variable-overrides.json. A prod deploy with it
-      empty is rejected by the API.
-    default: ""
+      Resolved by name at deploy time, so a deploy from the workspace UI works
+      too. BUNDLE_VAR_deployer_sp or a variable-overrides.json still wins.
+    lookup:
+      service_principal: andon-live-deployer
 
 targets:
   dev:
@@ -90,11 +89,6 @@ targets:
       postgres_database: projects/andon-live/branches/production/databases/andon
       branch_id: production
       app_name: andon-live
-      # Resolved by name at deploy time, so a deploy from the workspace UI works
-      # too (it can't read the git-ignored overrides file). BUNDLE_VAR_deployer_sp still wins.
-      deployer_sp:
-        lookup:
-          service_principal: andon-live-deployer
     # No target-level run_as: bundles reject it when the bundle holds an app
     # ("apps do not support a setting a run_as user that is different from the
     # owner"). The production migrate job sets its own run_as instead, in

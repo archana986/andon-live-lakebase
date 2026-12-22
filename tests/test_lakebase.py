@@ -19,7 +19,8 @@ def cfg():
 
 @pytest.fixture(scope="module")
 def res(cfg):
-    # prod owns the project and production; dev owns only the dev branch and its compute.
+    # Setup builds dev first: dev owns the project, dev and its compute. prod (the promotion)
+    # adopts production and owns its compute, the deployer role and the snapshot schedule.
     assert set(cfg["targets"]) == {"prod", "dev"}
     return cfg["targets"]["prod"]["resources"]
 
@@ -33,8 +34,9 @@ def test_direct_engine_is_explicit(root_cfg):
     assert root_cfg["bundle"]["engine"] == "direct"
 
 
-def test_project(res):
-    p = res["postgres_projects"]["lakebase_project"]
+def test_project_is_created_by_the_dev_deploy(res, dev_res):
+    assert "postgres_projects" not in res
+    p = dev_res["postgres_projects"]["lakebase_project"]
     assert p["project_id"] == "${var.project_id}"
     assert p["pg_version"] == 17
     assert p["lifecycle"]["prevent_destroy"] is True
@@ -49,16 +51,19 @@ def test_production_branch_is_protected_and_adopted(res):
     assert b["no_expiry"] is True
 
 
-def test_dev_branch_is_a_copy_of_production_made_by_the_dev_target(dev_res):
-    # Created by `deploy -t dev`, after production is complete, so the copy has the
-    # database, schema 001 and the synced tables.
+def test_dev_branch_is_made_by_the_dev_deploy(dev_res):
+    # The first deploy: dev is a copy of the new, empty production. Setup builds the original app on dev.
     b = dev_res["postgres_branches"]["dev"]
     assert b["branch_id"] == "dev"
     assert b["no_expiry"] is True
-    assert b["parent"] == "projects/${var.project_id}"
-    assert b["source_branch"] == "projects/${var.project_id}/branches/production"
+    assert b["parent"] == "${resources.postgres_projects.lakebase_project.name}"
+    assert b["source_branch"] == "${resources.postgres_projects.lakebase_project.name}/branches/production"
     assert not b.get("is_protected", False)
-    assert set(dev_res) == {"postgres_branches", "postgres_endpoints"}
+    assert set(dev_res) == {"postgres_projects", "postgres_branches", "postgres_endpoints"}
+
+
+def test_production_is_adopted_by_the_prod_deploy(res):
+    assert res["postgres_branches"]["production"]["parent"] == "projects/${var.project_id}"
 
 
 def test_no_feature_or_recovery_branches_in_bundle(res, dev_res):

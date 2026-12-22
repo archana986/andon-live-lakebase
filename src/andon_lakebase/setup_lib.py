@@ -1,12 +1,12 @@
-"""Setup from inside the workspace: the steps of scripts/setup.sh as Python functions.
+"""Setup from inside the workspace: build the original app on dev, then promote it to prod.
 
 Used by setup/andon_live_setup.ipynb, which runs in the workspace as the signed-in user
 (WorkspaceClient() with no profile). Every function is safe to run again: it checks first
 and only creates what is missing. Each one returns a short "ok: ..." line, or raises
 SetupStop with what the person has to do next.
 
-The two bundle deploys are not here: the person clicks Deploy in the Git folder's
-Deployments panel (prod after part 1, dev after part 2).
+The bundle deploys are not here: the person clicks Deploy in the Git folder's
+Deployments panel (dev, then prod: the promotion).
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Iterable, List, Optional
 
-from . import lakebase_conn, migrate_lib
+from . import lakebase_conn, migrate_lib, synth_data
 
 PROJECT_ID = "andon-live"
 DEPLOYER_NAME = "andon-live-deployer"
@@ -66,13 +66,16 @@ def write_bundle_overrides(repo_root: Path, catalog: str, targets: Iterable[str]
 
 # ---------- part 2 ----------
 
-def require_branches(w, names=("production", "dev")) -> None:
-    have = {b.name.rsplit("/", 1)[-1] for b in w.postgres.list_branches(parent=f"projects/{PROJECT_ID}")}
+def require_branches(w, names=("production", "dev"), deploy_hint: str = "dev") -> None:
+    try:
+        have = {b.name.rsplit("/", 1)[-1] for b in w.postgres.list_branches(parent=f"projects/{PROJECT_ID}")}
+    except Exception:
+        have = set()
     missing = [n for n in names if n not in have]
     if missing:
         raise SetupStop(
             f"The Lakebase project {PROJECT_ID} has no branch {', '.join(missing)} yet. "
-            "Deploy the prod target first (Git folder > Deployments > prod > Deploy), then run this cell again.")
+            f"Deploy the {deploy_hint} target first (Deployments > {deploy_hint} > Deploy), then run this part again.")
 
 
 def own_role_name(w, br: str) -> str:
@@ -133,27 +136,23 @@ def run_owner_sql(w, repo_root: Path, deployer_id: str) -> str:
 
 # ---------- part 3 ----------
 
-def require_dev_copy(w) -> str:
-    """dev is made by Deploy dev as a copy of the finished production. Check it has the database and the synced tables."""
-    try:
-        require_branches(w, names=("dev",))
-    except SetupStop:
-        raise SetupStop("There is no dev branch yet. Deploy the dev target (Deployments > dev > Deploy), then run part 3 again.")
-    if not has_database(w, "dev"):
-        raise SetupStop("dev has no andon database: it was copied before production was finished. "
-                        "Lakebase > Andon Live > Branches > dev > Reset from parent, then run part 3 again.")
+def load_dev_lookup_lists(w) -> str:
+    """The two lookup lists (stations, reason codes) on dev, as plain tables with the synced tables' names.
+
+    Production gets them as synced tables from Unity Catalog (deploy -t prod). Dev is built first, from an
+    empty production, so it gets the same synthetic rows directly. Same table names, so the app needs no change.
+    """
     ep = lakebase_conn.primary_endpoint(w, PROJECT_ID, "dev")
     conn = lakebase_conn.connect(w, ep)
     try:
-        with conn.cursor() as cur:
-            cur.execute("SELECT to_regclass('andon_live.dim_station_synced') IS NOT NULL")
-            synced = bool(cur.fetchone()[0])
+        synth_data.seed_ci_dimensions(conn, log=lambda *_: None)
     finally:
         conn.close()
-    if not synced:
-        raise SetupStop("dev has no synced reference tables: it was copied before the second prod deploy. "
-                        "Lakebase > Andon Live > Branches > dev > Reset from parent, then run part 3 again.")
-    return "dev is a copy of production (andon database, schema, synced tables)"
+    return f"dev has the lookup lists ({len(synth_data.STATIONS)} stations, {len(synth_data.REASONS)} reason codes)"
+
+
+def app_url(w, target: str) -> str:
+    return w.apps.get(APPS[target]).url or ""
 
 
 def ensure_dev_app_role(w) -> str:
