@@ -78,8 +78,7 @@ def test_prod_migrate_job_runs_as_the_deployer_and_the_target_has_no_run_as():
 def test_synced_tables_are_snapshot_on_production():
     text = (ROOT / "resources" / "data.yml").read_text()
     assert text.count("scheduling_policy: SNAPSHOT") == 2
-    # A reference (not a string) so the deploy creates the production branch first.
-    assert text.count("branch: ${resources.postgres_branches.production.name}") == 2
+    assert text.count("branch: projects/andon-live/branches/production") == 2
     assert "dev" not in re.findall(r"branch: (\S+)", text)[0]
 
 

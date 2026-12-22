@@ -72,10 +72,13 @@ def test_dev_app_waits_for_the_dev_branch(root_cfg):
     assert pg["database"] == "${resources.postgres_branches.dev.name}/databases/andon"
 
 
-def test_synced_tables_wait_for_the_production_branch():
+def test_synced_tables_name_the_production_branch_as_a_string():
+    # On purpose not a resource reference: on a first deploy the synced tables must fail until part 2
+    # creates the database with id `andon`. With a reference they wait for the branch, then auto-create
+    # a database with a random id, and the app (bound to databases/andon) can't find it.
     data = yaml.safe_load((ROOT / "resources" / "data.yml").read_text())
     for t in data["targets"]["prod"]["resources"]["postgres_synced_tables"].values():
-        assert t["branch"] == "${resources.postgres_branches.production.name}"
+        assert t["branch"] == "projects/andon-live/branches/production"
 
 
 @pytest.mark.parametrize("key", ["primary_production", "primary_dev"])
