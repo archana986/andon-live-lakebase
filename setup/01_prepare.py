@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # Andon Live setup 1: prepare
 # MAGIC
@@ -17,7 +21,7 @@
 
 # COMMAND ----------
 
-%pip install "psycopg[binary,pool]" "databricks-sdk>=0.81.0" --upgrade --quiet
+# MAGIC %pip install "psycopg[binary,pool]" "databricks-sdk>=0.81.0" --upgrade --quiet
 
 # COMMAND ----------
 

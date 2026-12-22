@@ -20,7 +20,7 @@ def test_setup_notebooks_exist_in_order_and_in_source_format():
     assert sorted(p.stem for p in SETUP.glob("*.py")) == ORDER
     assert not list(SETUP.glob("*.ipynb"))
     for name in ORDER:
-        assert _src(name).startswith("# Databricks notebook source\n"), name
+        assert _src(name).startswith("# Databricks notebook source\n# /// script\n"), name
 
 
 def test_only_settings_and_the_checkpoints_have_widgets():

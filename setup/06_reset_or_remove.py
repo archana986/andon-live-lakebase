@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # Andon Live 6: reset the demo, or remove everything
 # MAGIC
@@ -25,7 +29,7 @@
 
 # COMMAND ----------
 
-%pip install "psycopg[binary,pool]" "databricks-sdk>=0.81.0" --upgrade --quiet
+# MAGIC %pip install "psycopg[binary,pool]" "databricks-sdk>=0.81.0" --upgrade --quiet
 
 # COMMAND ----------
 
