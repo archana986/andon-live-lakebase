@@ -13,6 +13,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 TUT = ROOT / "tutorial"
+NB = TUT / "databricks"
 MAX_IMAGE_BYTES = 1_048_576
 
 
@@ -47,7 +48,7 @@ IMAGE_RE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
 
 
 def _read(name):
-    return nbformat.read(TUT / f"{name}.ipynb", as_version=4)
+    return nbformat.read(NB / f"{name}.ipynb", as_version=4)
 
 
 def _markdown_text(nb):
@@ -100,7 +101,7 @@ def test_every_image_link_resolves_to_a_file(name):
     for target in IMAGE_RE.findall(_markdown_text(nb)):
         if target.startswith(("http://", "https://")):
             continue
-        if not (TUT / target).resolve().is_file():
+        if not (NB / target).resolve().is_file():
             missing.append(target)
     assert missing == [], name
 
@@ -133,20 +134,20 @@ def test_the_chapters_are_the_seven_listed_in_the_readme():
     readme = (ROOT / "README.md").read_text()
     for name in CHAPTERS:
         assert f"tutorial/{name}.md" in readme, name
-    assert "To run it in Databricks, import the `.ipynb` of the same name." in readme
+    assert "To run it in Databricks, import the notebook of the same name from `tutorial/databricks/`." in readme
 
 
 def test_overview_lists_markdown_chapters_and_databricks_import_note():
     overview = _markdown_text(_read("00_overview"))
     for name in CHAPTERS[1:]:
         assert f"({name}.md)" in overview, name
-    assert "To run it in Databricks, import the `.ipynb` of the same name." in overview
+    assert "To run it in Databricks, import the notebook of the same name from `tutorial/databricks/`." in overview
 
 
 @pytest.mark.parametrize("name", CHAPTERS)
 def test_markdown_mirror_matches_notebook_generator(name):
     builder = _load_builder()
-    nb_path = TUT / f"{name}.ipynb"
+    nb_path = NB / f"{name}.ipynb"
     md_path = TUT / f"{name}.md"
     assert md_path.is_file(), f"missing {md_path.relative_to(ROOT)}"
     assert md_path.read_text(encoding="utf-8") == builder.notebook_to_markdown(nb_path), (

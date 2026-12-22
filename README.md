@@ -31,7 +31,7 @@ The step-by-step tutorial is in `tutorial/`. Follow the chapters in order. Each 
 - [05 Recover point in time](tutorial/05_recover_point_in_time.md)
 - [06 Reset and cleanup](tutorial/06_reset_and_cleanup.md)
 
-To run it in Databricks, import the `.ipynb` of the same name.
+To run it in Databricks, import the notebook of the same name from `tutorial/databricks/`.
 
 The slides are in [docs/deck.pdf](docs/deck.pdf).
 
@@ -111,7 +111,7 @@ Migrations are **forward only**: numbered files, never edited after they run, an
 
 - **No passwords anywhere.** Each app and each job has its own service principal, and the platform gives it a short-lived OAuth token (see `app/db.py`).
 - **The protected branch stops deletes, and grants stop writes.** Production is written only by the deployer service principal. The dev app role has zero grants on production.
-- **Genie Code is kept on feature branches.** Its skills and `AGENTS.md` forbid production, and the database grants enforce it. In our runs (Dec 2026) Genie Code didn't always show approval cards, even with Ask first. The human gate is the two checkpoints in the skill (review, Accept all, reply `apply`; then check the raw output), plus Accept all for file edits and the database grants for production. The skill on its own is not a security control.
+- **Genie Code is kept on feature branches.** Its skills and `AGENTS.md` forbid production, and the database grants enforce it.
 
 ## What can go wrong
 
@@ -133,21 +133,28 @@ All data in this repo is synthetic. The source tables are created by `notebooks/
 
 ## Repository layout
 
+![Repository layout: docs and agent rules to read first, the bundle and what it deploys to Databricks, and the scripts, tests and CI you run locally](docs/images/repo_layout.png)
+
+<details>
+<summary>The same layout as text</summary>
+
 ```
 databricks.yml        bundle: variables and the dev / prod targets
 resources/            Lakebase project, branches, computes, synced tables, jobs, apps
 app/                  FastAPI app: operator view, supervisor board, branches view, db.py (OAuth tokens)
 migrations/           numbered, forward-only SQL (001_init.sql, 002_ack.sql on feature branches)
 notebooks/            source data, migrate, seed, point-in-time recovery (.ipynb)
-tutorial/             step-by-step tutorial notebooks, 00 to 06, with screenshots in tutorial/images/
+tutorial/             step-by-step chapters 00 to 06 (.md to read; databricks/*.ipynb to import), images/
 src/andon_lakebase/   shared helpers: connections, migrate runner, seed, recovery, reset, CI checks
 skills/               Genie Code skills (also in .agents/skills/ for local agents)
 AGENTS.md             rules for any coding agent in this repo
 scripts/              setup.sh, reset_demo.py, bootstrap steps, PR dry run, private-value scan
 tests/                unit tests; tests/integration needs a throwaway branch
-docs/                 SETUP.md (the one setup path), images/architecture.png, deck.pdf
+docs/                 SETUP.md (the one setup path), deck.pdf, images/ (architecture, repo layout)
 .github/workflows/    pull-request dry run on a Lakebase branch
 ```
+
+</details>
 
 ## Going to production
 

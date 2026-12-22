@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" width="1600" height="760" font-family="'DM Sans', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1B3139"/>
+    </marker>
+    <style>
+      .hdr{fill:#D9D9D9}
+      .hdrt{fill:#434343;font-size:15px;font-weight:700;text-anchor:middle}
+      .pnl{fill:#FFFFFF}
+      .pnlt{fill:#618794;font-size:14px;font-weight:700;letter-spacing:.3px}
+      .pill{fill:#FFFFFF;stroke:#00A972;stroke-width:2}
+      .doc{fill:#F4F6F7;stroke:#1B5162;stroke-width:1.5}
+      .n{fill:#1B3139;font-size:15px;font-weight:700;font-family:Menlo, 'DM Mono', monospace}
+      .d{fill:#5A6F77;font-size:12px}
+      .ln{stroke:#1B3139;stroke-width:1.8;fill:none}
+      .lbl{fill:#FFFFFF;font-size:11px;text-anchor:middle}
+    </style>
+  </defs>
+  <rect width="1600" height="760" fill="#FFFFFF"/>
+
+  <!-- stage headers -->
+  <rect class="hdr" x="20" y="16" width="360" height="34"/><text class="hdrt" x="200" y="38">1 · Read first</text>
+  <rect class="hdr" x="400" y="16" width="780" height="34"/><text class="hdrt" x="790" y="38">2 · Deployed to Databricks by the bundle</text>
+  <rect class="hdr" x="1200" y="16" width="380" height="34"/><text class="hdrt" x="1390" y="38">3 · Run and check (your laptop and CI)</text>
+
+  <!-- Read panel (outlined, not deployed) -->
+  <rect x="20" y="62" width="360" height="620" fill="#FFFFFF" stroke="#1B5162" stroke-width="2"/>
+  <text class="pnlt" x="36" y="88">DOCS</text>
+  <rect class="doc" x="40" y="104" width="320" height="70"/><text class="n" x="56" y="132">README.md</text><text class="d" x="56" y="154">start here: what it is, how to run it</text>
+  <rect class="doc" x="40" y="186" width="320" height="86"/><text class="n" x="56" y="214">tutorial/</text><text class="d" x="56" y="236">chapters 00 to 06, step by step</text><text class="d" x="56" y="254">.md to read · databricks/*.ipynb to import</text>
+  <rect class="doc" x="40" y="284" width="320" height="86"/><text class="n" x="56" y="312">docs/</text><text class="d" x="56" y="334">SETUP.md (the one setup path),</text><text class="d" x="56" y="352">deck.pdf, images/</text>
+  <text class="pnlt" x="36" y="418">RULES FOR CODING AGENTS</text>
+  <rect class="doc" x="40" y="434" width="320" height="70"/><text class="n" x="56" y="462">AGENTS.md</text><text class="d" x="56" y="484">hard rules for any agent in this repo</text>
+  <rect class="doc" x="40" y="516" width="320" height="86"/><text class="n" x="56" y="544">skills/</text><text class="d" x="56" y="566">Genie Code skills (installed by a script)</text><text class="d" x="56" y="584">copy in .agents/skills/ for local agents</text>
+
+  <!-- Deployed: platform container -->
+  <rect x="400" y="62" width="780" height="620" fill="#1B5162"/>
+  <text x="420" y="92" fill="#FFFFFF" font-size="17" font-weight="700">Databricks Asset Bundle</text>
+  <rect class="pnl" x="420" y="108" width="740" height="110"/>
+  <text class="pnlt" x="436" y="132">BUNDLE DEFINITION</text>
+  <rect class="pill" x="440" y="146" width="330" height="58" rx="29"/><text class="n" x="465" y="171">databricks.yml</text><text class="d" x="465" y="191">variables, dev and prod targets</text>
+  <rect class="pill" x="810" y="146" width="330" height="58" rx="29"/><text class="n" x="835" y="171">resources/</text><text class="d" x="835" y="191">project, branches, synced tables, jobs, apps</text>
+  <path class="ln" d="M770 175 H808" marker-end="url(#a)"/>
+
+  <rect class="pnl" x="420" y="238" width="740" height="424"/>
+  <text class="pnlt" x="436" y="262">WHAT THE RESOURCES RUN</text>
+  <rect class="pill" x="440" y="280" width="330" height="76" rx="38"/><text class="n" x="465" y="308">app/</text><text class="d" x="465" y="328">FastAPI: operator view, supervisor board,</text><text class="d" x="465" y="344">branches page, db.py (OAuth tokens)</text>
+  <rect class="pill" x="440" y="376" width="330" height="76" rx="38"/><text class="n" x="465" y="404">notebooks/</text><text class="d" x="465" y="424">migrate, seed, source data,</text><text class="d" x="465" y="440">point-in-time recovery (pitr_01, pitr_02)</text>
+  <rect class="pill" x="810" y="376" width="330" height="76" rx="38"/><text class="n" x="835" y="404">migrations/</text><text class="d" x="835" y="424">numbered SQL, run by notebooks/migrate</text><text class="d" x="835" y="440">001_init.sql · 002_ack.sql on a feature branch</text>
+  <path class="ln" d="M808 414 H772" marker-end="url(#a)"/>
+  <rect class="pill" x="440" y="472" width="700" height="66" rx="33"/><text class="n" x="465" y="500">src/andon_lakebase/</text><text class="d" x="465" y="520">shared helpers: connections, migrate runner, seed, recovery, reset, CI checks</text>
+  <text class="d" x="790" y="566" text-anchor="middle">used by the notebooks, the scripts and the tests</text>
+  <text class="d" x="790" y="610" text-anchor="middle">Deploy: scripts/setup.sh, or databricks.yml → Deployments in the workspace</text>
+  <text class="d" x="790" y="628" text-anchor="middle">The app deploy is a separate click after the bundle deploy.</text>
+
+  <!-- Run and check panel (outlined) -->
+  <rect x="1200" y="62" width="380" height="620" fill="#FFFFFF" stroke="#1B5162" stroke-width="2"/>
+  <text class="pnlt" x="1216" y="88">SCRIPTS</text>
+  <rect class="doc" x="1220" y="104" width="340" height="104"/><text class="n" x="1236" y="132">scripts/</text><text class="d" x="1236" y="154">setup.sh: one ordered setup path</text><text class="d" x="1236" y="172">reset-demo.sh: reset, --check, --check-feature</text><text class="d" x="1236" y="190">install-skills.sh · scan_private.sh · publish_check.sh</text>
+  <text class="pnlt" x="1216" y="246">TESTS</text>
+  <rect class="doc" x="1220" y="262" width="340" height="104"/><text class="n" x="1236" y="290">tests/</text><text class="d" x="1236" y="312">unit tests, no workspace needed:</text><text class="d" x="1236" y="330">pytest tests -q --ignore=tests/integration</text><text class="d" x="1236" y="348">tests/integration/ needs a throwaway branch</text>
+  <text class="pnlt" x="1216" y="404">CI</text>
+  <rect class="doc" x="1220" y="420" width="340" height="86"/><text class="n" x="1236" y="448">.github/workflows/</text><text class="d" x="1236" y="470">pull-request dry run on a ci-pr-N</text><text class="d" x="1236" y="488">Lakebase branch (skipped on forks)</text>
+
+  <!-- legend -->
+  <text x="20" y="718" fill="#434343" font-size="13" font-weight="700">Key:</text>
+  <rect class="doc" x="60" y="702" width="170" height="24"/><text x="145" y="719" fill="#1B5162" font-size="12" text-anchor="middle">Read or run locally</text>
+  <rect class="pill" x="250" y="702" width="200" height="24" rx="12"/><text x="350" y="719" fill="#1B3139" font-size="12" text-anchor="middle">Deployed to Databricks</text>
+  <text x="470" y="719" fill="#5A6F77" font-size="12">Files outside these folders: requirements-dev.txt, .gitignore, .publicignore.</text>
+</svg>

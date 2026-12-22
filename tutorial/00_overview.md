@@ -67,4 +67,4 @@ You will meet these identities. Knowing which one does what makes the errors mak
 | [05 Recover point in time](05_recover_point_in_time.md) | Break dev on purpose, recover it into a new branch, and point the app at it. |
 | [06 Reset and cleanup](06_reset_and_cleanup.md) | Put the demo back to its starting state, and clean up what you created. |
 
-To run it in Databricks, import the `.ipynb` of the same name.
+To run it in Databricks, import the notebook of the same name from `tutorial/databricks/`.
