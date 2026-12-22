@@ -163,7 +163,7 @@ If **Commit & Push** fails once with `Error pushing changes … returned error: 
 - Re-run `scripts/install-skills.sh -p <profile>`. The installed skills in your user folder must match the repo; `scripts/reset_demo.py --check` reports them.
 - Never run this flow as a Genie Code job or a scheduled task. Those always auto-approve.
 
-The skills and `AGENTS.md` keep the agent on track. They are guidance, not a security control: the database grants stop production writes, and you approve each step.
+The skills and `AGENTS.md` keep the agent on track. They are guidance, not a security control. In our runs (Dec 2026) Genie Code didn't always show approval cards, even with Ask first. The human gate is the two checkpoints in the skill (review, Accept all, reply `apply`; then check the raw output), plus Accept all for file edits and the database grants for production.
 
 After the agent writes the migration and the app, `scripts/reset_demo.py --check-feature feat-<name>` (read only) confirms the feature branch has the new columns and that `dev` and production do not.
 

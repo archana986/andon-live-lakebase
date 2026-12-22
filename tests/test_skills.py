@@ -277,11 +277,16 @@ def test_unaccepted_changes_rule_and_auto_approve_rule_are_in_the_skill_and_agen
         assert "Never ask them to turn on Auto-approve or Always allow" in t or \
             "Never ask the user to turn on Auto-approve or Always allow" in t, rel
         assert "Don't ask a chat question" in t, rel
+        assert "the checkpoints are the gate, whether cards appear or not" in t, rel
 
 
-def test_guardrail_says_when_a_tool_ran_without_an_approval_card():
-    t = _read("skills/andon-live-guardrails/SKILL.md")
-    assert "If a tool runs without an approval card, say so in your next message" in t
+def test_no_doc_promises_approval_cards_without_the_checkpoint_caveat():
+    for rel in ["README.md", "docs/SETUP.md", "AGENTS.md",
+                "skills/andon-lakebase-dev/SKILL.md", "skills/andon-live-guardrails/SKILL.md"]:
+        t = _read(rel).lower()
+        assert "approve each step" not in t, rel
+        assert "approve each card" not in t, rel
+        assert "if a tool runs without an approval card" not in t, rel
 
 
 def test_the_dev_skill_renumbered_its_step_four_checklist():

@@ -95,7 +95,7 @@ Migrations are **forward only**: numbered files, never edited after they run, an
 
 - **No passwords anywhere.** Each app and each job has its own service principal, and the platform gives it a short-lived OAuth token (see `app/db.py`).
 - **The protected branch stops deletes, and grants stop writes.** Production is written only by the deployer service principal. The dev app role has zero grants on production.
-- **Genie Code is kept on feature branches.** Its skills and `AGENTS.md` forbid production, and the database grants enforce it. The skills keep the agent on track, the **database grants** stop production writes, and **you** approve each step. The skill on its own is not a security control.
+- **Genie Code is kept on feature branches.** Its skills and `AGENTS.md` forbid production, and the database grants enforce it. In our runs (Dec 2026) Genie Code didn't always show approval cards, even with Ask first. The human gate is the two checkpoints in the skill (review, Accept all, reply `apply`; then check the raw output), plus Accept all for file edits and the database grants for production. The skill on its own is not a security control.
 
 ## What can go wrong
 

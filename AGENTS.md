@@ -15,7 +15,7 @@ This repo is the Andon Live app on Databricks Lakebase. One change gets one Git 
 9. No passwords or tokens in files. The database connection uses a short-lived OAuth token (see `app/db.py`).
 10. Edit only `app/`, `migrations/` and `tests/` unless you are asked for another file by name.
 11. Never delete files or folders (no `rm`, `shutil.rmtree`, `os.remove`, `Path.unlink`). Run tests in place with `pytest -p no:cacheprovider --basetemp=/tmp/andon-pytest` and leave temp files where they are. Do not copy the repo to a temp folder to test it.
-12. Don't ask a chat question (they time out). Use checkpoints instead: at each checkpoint, say what you did, list the files, and **end your turn**. Continue only when the user replies with the checkpoint word. Every tool call is approved by the user on its approval card. Never ask them to turn on Auto-approve or Always allow.
+12. Don't ask a chat question (they time out). Use checkpoints instead: at each checkpoint, say what you did, list the files, and **end your turn**. Continue only when the user replies with the checkpoint word. If Genie Code shows approval cards, the user approves each one. Don't rely on them: the checkpoints are the gate, whether cards appear or not. Never ask them to turn on Auto-approve or Always allow.
 13. Never execute, import or apply a file that has unaccepted changes. Accept all is not an execution gate, so you are the gate. Wait for the user to reply `apply` at CHECKPOINT 1.
 
 ## Before you hand back
