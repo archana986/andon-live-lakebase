@@ -73,6 +73,30 @@ def save_settings(repo_root: Path, catalog: str, source_schema: str = "andon_dem
     return written
 
 
+def _stop_state(w, br: str) -> dict:
+    ep = lakebase_conn.primary_endpoint(w, PROJECT_ID, br)
+    conn = lakebase_conn.connect(w, ep)
+    try:
+        return reset_lib.stop_state(conn)
+    finally:
+        conn.close()
+
+
+def record_baseline(w, repo_root: Path) -> str:
+    """After seeding both branches: save this installation's fingerprint of the 200 sample stops.
+
+    The seed comes from your own synthetic source data, so the fingerprint is yours, not the one in reset_lib
+    (recorded on the original demo workspace). dev and production must match each other."""
+    fps = {br: _stop_state(w, br)["fingerprint"] for br in ("dev", "production")}
+    if fps["dev"] != fps["production"]:
+        raise SetupStop("the sample stops on dev and production differ. Run setup/06_reset_or_remove with mode = reset.")
+    p = Path(repo_root) / SETTINGS_FILE
+    settings = json.loads(p.read_text()) if p.exists() else {}
+    settings["baseline_fingerprint"] = fps["dev"]
+    p.write_text(json.dumps(settings, indent=2) + "\n")
+    return "recorded the sample-stop baseline (dev and production match)"
+
+
 def load_settings(repo_root: Path) -> dict:
     p = Path(repo_root) / SETTINGS_FILE
     if not p.exists():
@@ -296,6 +320,11 @@ def install_skills_remote(w, repo_root: Path, user: str) -> List[str]:
     return done
 
 
+def _saved_fingerprint(repo_root: Path) -> str:
+    p = Path(repo_root) / SETTINGS_FILE
+    return json.loads(p.read_text()).get("baseline_fingerprint", "") if p.exists() else ""
+
+
 def starting_state(w, repo_root: Path, skills_remote: bool = False) -> List[str]:
     """Problems with the starting state (empty list = OK). The workspace version of `reset_demo.py --check`
     for a first setup: branches, databases, schema at 001 on both, both apps running, skills installed."""
@@ -320,9 +349,12 @@ def starting_state(w, repo_root: Path, skills_remote: bool = False) -> List[str]
         finally:
             conn.close()
         try:
-            conn2 = lakebase_conn.connect(w, ep)
-            problems += [f"{br}: {p}" for p in reset_lib.stop_problems(reset_lib.stop_state(conn2))]
-            conn2.close()
+            state = _stop_state(w, br)
+            saved = _saved_fingerprint(repo_root)
+            for p in reset_lib.stop_problems(state):
+                if p.startswith("baseline stop rows differ") and saved and state["fingerprint"] == saved:
+                    continue  # matches this installation's own baseline (setup/05_finish_prod)
+                problems.append(f"{br}: {p}")
         except Exception as e:  # noqa: BLE001
             problems.append(f"{br}: cannot read andon.line_stops ({type(e).__name__})")
         if versions and [v.split("_")[0] for v in versions] != ["001"]:

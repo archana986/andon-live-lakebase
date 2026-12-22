@@ -51,6 +51,7 @@ def main() -> int:
             ok(setup_lib.ensure_dev_app_role(w))
             ok(setup_lib.run_migrate(w, "production"))
             ok(setup_lib.run_seed(w, "production", a.catalog, a.source_schema))
+            ok(setup_lib.record_baseline(w, ROOT))
             ok(setup_lib.grant_synced_reads(w, "production"))
             ok(setup_lib.start_and_deploy_app(w, "prod"))
             for p in setup_lib.install_skills_remote(w, ROOT, me):

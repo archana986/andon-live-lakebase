@@ -77,6 +77,7 @@ step("13b 200 sample stops on production (notebooks/seed, as you, once)")
 dbutils.notebook.run("../notebooks/seed", 1800,
                      {"branch": "production", "confirm_prod": "yes", "catalog": CATALOG, "source_schema": SOURCE_SCHEMA})
 ok("production has the sample stops")
+ok(setup_lib.record_baseline(w, ROOT))
 
 step("14 the prod app can read the synced lookup lists")
 ok(setup_lib.grant_synced_reads(w, "production"))
