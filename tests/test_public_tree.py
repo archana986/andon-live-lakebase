@@ -14,6 +14,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SELF_REL = "tests/test_public_tree.py"
 MAX_FILE_BYTES = 1_048_576  # 1 MB (docs/images/architecture.png is ~337 KB)
+# The slide deck is the one exception, by exact path only: a 52-page PDF of screenshots.
+DECK_REL = "docs/deck.pdf"
+DECK_MAX_BYTES = 10 * 1_048_576  # 10 MB
 
 FORBIDDEN_NAME_PATTERNS = [
     "private/*",
@@ -88,10 +91,20 @@ def test_no_plan_id_tags_in_tracked_text_files():
 def test_no_tracked_file_exceeds_one_megabyte():
     hits = []
     for rel in _tracked_files():
+        if rel == DECK_REL:
+            continue  # checked against its own limit below
         p = ROOT / rel
         if p.is_file() and p.stat().st_size > MAX_FILE_BYTES:
             hits.append(f"{rel} ({p.stat().st_size} bytes)")
     assert hits == []
+
+
+def test_deck_pdf_is_tracked_and_under_ten_megabytes():
+    deck = ROOT / DECK_REL
+    assert deck.is_file(), f"{DECK_REL} is missing"
+    assert DECK_REL in _tracked_files(), f"{DECK_REL} is not tracked"
+    assert deck.stat().st_size <= DECK_MAX_BYTES, f"{DECK_REL} is {deck.stat().st_size} bytes"
+
 
 
 def test_scan_private_fails_on_a_temp_file_matching_local_patterns(tmp_path):
