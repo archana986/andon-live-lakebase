@@ -33,7 +33,8 @@ FORBIDDEN_NAME_PATTERNS = [
 ]
 
 HANDOFF_TEST_RE = re.compile(r"(^|/)test_(h|wp)[0-9]")
-PLAN_ID_TAG_RE = re.compile(r"\((F|B|H|WP|G)[0-9][a-z]?\)")
+PLAN_ID_TAG_RE = re.compile(r"\((F|B|H|WP|G)[0-9][a-z]?\)|\bBeat [0-9]")
+STALE_MIGRATION_NAME = "002_demo_note"
 
 
 def _tracked_files():
@@ -84,6 +85,24 @@ def test_no_plan_id_tags_in_tracked_text_files():
             continue
         for i, line in enumerate(text.splitlines(), 1):
             if PLAN_ID_TAG_RE.search(line):
+                hits.append(f"{rel}:{i}: {line.strip()}")
+    assert hits == []
+
+
+def test_no_tracked_text_file_mentions_demo_note_migration():
+    hits = []
+    for rel in _tracked_files():
+        if rel == SELF_REL:
+            continue
+        p = ROOT / rel
+        if not p.is_file():
+            continue
+        try:
+            text = p.read_text()
+        except UnicodeDecodeError:
+            continue
+        for i, line in enumerate(text.splitlines(), 1):
+            if STALE_MIGRATION_NAME in line:
                 hits.append(f"{rel}:{i}: {line.strip()}")
     assert hits == []
 

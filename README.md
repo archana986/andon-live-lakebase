@@ -23,13 +23,15 @@ The repo shows one full change loop on a real feature, "a stop must be acknowled
 
 The step-by-step tutorial is in `tutorial/`. Follow the chapters in order. Each one ends with a check:
 
-- [00 Overview](tutorial/00_overview.ipynb)
-- [01 Setup](tutorial/01_setup.ipynb)
-- [02 Branch the code and the data](tutorial/02_branch_code_and_data.ipynb)
-- [03 The agent builds the feature](tutorial/03_agent_builds_the_feature.ipynb)
-- [04 Review and promote](tutorial/04_review_and_promote.ipynb)
-- [05 Recover point in time](tutorial/05_recover_point_in_time.ipynb)
-- [06 Reset and cleanup](tutorial/06_reset_and_cleanup.ipynb)
+- [00 Overview](tutorial/00_overview.md)
+- [01 Setup](tutorial/01_setup.md)
+- [02 Branch the code and the data](tutorial/02_branch_code_and_data.md)
+- [03 The agent builds the feature](tutorial/03_agent_builds_the_feature.md)
+- [04 Review and promote](tutorial/04_review_and_promote.md)
+- [05 Recover point in time](tutorial/05_recover_point_in_time.md)
+- [06 Reset and cleanup](tutorial/06_reset_and_cleanup.md)
+
+To run it in Databricks, import the `.ipynb` of the same name.
 
 The slides are in [docs/deck.pdf](docs/deck.pdf).
 
@@ -69,18 +71,20 @@ databricks postgres create-branch projects/andon-live feat-ack \
   -p <profile>
 ```
 
-Create `migrations/002_demo_note.sql` on that branch only. Do not put it on `main`.
+Create `migrations/002_ack.sql` on that branch only. Do not put it on `main`. For the full walk-through (Genie Code, the board UI, and the close-gate constraint), see [Chapter 03](tutorial/03_agent_builds_the_feature.md).
 
 ```sql
-ALTER TABLE andon.line_stops ADD COLUMN demo_note text;
+ALTER TABLE andon.line_stops
+  ADD COLUMN IF NOT EXISTS acknowledged_by text,
+  ADD COLUMN IF NOT EXISTS acknowledged_at timestamptz;
 ```
 
 Apply it to the Lakebase branch, then open the pull request:
 
 ```bash
 databricks bundle run migrate -t dev -p <profile> --params branch=feat-ack
-git add migrations/002_demo_note.sql
-git commit -m "002: add demo_note on the feature branch"
+git add migrations/002_ack.sql
+git commit -m "002: acknowledge before close"
 git push -u origin feat-ack
 ```
 

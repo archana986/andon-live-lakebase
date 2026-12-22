@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# BOOTSTRAP for the Beat 2 proof: give the dev app's service principal a Postgres
+# BOOTSTRAP for the isolation proof: give the dev app's service principal a Postgres
 # role on the PRODUCTION branch with ZERO grants.
 #
 # The role can log in but owns nothing and has no rights on any table, so

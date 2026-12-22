@@ -310,7 +310,7 @@ def test_install_stops_when_the_user_cannot_be_resolved(tmp_path):
     assert r.returncode != 0
 
 
-# ---- Beat 2 bootstrap: dev app role on production with zero grants -----------
+# ---- Bootstrap: dev app role on production with zero grants -----------
 
 ROLE_SCRIPT = ROOT / "scripts" / "bootstrap" / "create_dev_app_role_on_production.sh"
 CLIENT_ID = "00000000-0000-0000-0000-0000000000aa"

@@ -185,7 +185,7 @@ def _quote_role(name: str) -> str:
 # function, which removes ONE stop that is still OPEN, unacknowledged and under 30
 # seconds old. SECURITY DEFINER runs it as the table owner. to_jsonb keeps it valid
 # before and after migration 002 (acknowledged_at does not exist before it).
-# Created here, not in a numbered migration, so Beat 3 stays migration 002.
+# Created here, not in a numbered migration, so the first feature stays migration 002.
 WITHDRAW_STOP_FUNCTION = """
 CREATE OR REPLACE FUNCTION andon.withdraw_stop(p_stop_id bigint)
 RETURNS boolean

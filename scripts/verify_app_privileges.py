@@ -4,7 +4,7 @@ Usage: python scripts/verify_app_privileges.py <branch> [--profile <cli-profile>
 
 Prints has_table_privilege / has_schema_privilege for the prod app and the dev app
 roles against andon.line_stops, plus read on the ledger and execute on the Undo function. Opens a READ ONLY transaction, so it is safe to
-point at production. This is the Beat 2 proof: on production the dev app's role
+point at production. This is the isolation proof: on production the dev app's role
 exists but every privilege is false.
 """
 import argparse

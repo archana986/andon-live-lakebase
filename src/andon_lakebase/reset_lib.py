@@ -24,7 +24,7 @@ _FEATURE_GIT_RE = re.compile(r"^feat-[a-z0-9-]+$")
 # The seeded stops. Ids 1..200 are the baseline. Everything above 200 is created by a demo run.
 BASELINE_MAX_ID = 200
 # The six open stops at the start (stop_id -> station_id, reason_code). Closing one of them during
-# a run, or the Beat 5 bad update, changes them, so the reset puts them back.
+# a run, or the point-in-time recovery bad update, changes them, so the reset puts them back.
 BASELINE_OPEN: Dict[int, Tuple[str, str]] = {
     195: ("GA-03", "QUAL-HOLD"),
     196: ("BS-01", "MECH-ROBOT"),

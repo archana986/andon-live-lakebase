@@ -213,7 +213,7 @@ def fix_git_folder(ctx: Ctx):
     ctx.w.repos.update(repo_id=ctx.git_folder().id, branch="main")
 
 
-# Files Genie Code edits in Beat 3 (the Git folder keeps uncommitted edits across a branch switch, found in G3 run 3),
+# Files Genie Code edits for a feature (the Git folder keeps uncommitted edits across a branch switch),
 # and the folders where it adds files.
 GIT_FOLDER_EDITED_FILES = COMPARE_FILES + ["tests/test_migrate_lib.py", "tests/test_notebooks_and_bundle.py"]
 GIT_FOLDER_ADD_DIRS = ["migrations", "tests/integration"]

@@ -1,4 +1,4 @@
-"""Beat 5 helpers: the bad update, the recovery branch and the app repoint.
+"""Point-in-time recovery helpers: the bad update, the recovery branch and the app repoint.
 
 Everything here refuses production. Guards run before any connection is used.
 """

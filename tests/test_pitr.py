@@ -1,4 +1,4 @@
-"""The Beat 5 PITR helpers. Unit tests only, no network."""
+"""The point-in-time recovery helpers. Unit tests only, no network."""
 import json
 import sys
 from datetime import datetime, timedelta, timezone

@@ -638,7 +638,7 @@ def test_readme_has_the_architecture_image_and_the_run_section():
     assert "docs/images/architecture.png" in t and "## Run it yourself" in t
     assert (ROOT / "docs" / "images" / "architecture.png").is_file()
     assert "scripts/setup.sh" in t
-    for needle in ["## One change", "--catalog <catalog>", "feat-ack", "pr-dry-run.yml", "002_demo_note.sql"]:
+    for needle in ["## One change", "--catalog <catalog>", "feat-ack", "pr-dry-run.yml", "002_ack.sql"]:
         assert needle in t, needle
 
 
