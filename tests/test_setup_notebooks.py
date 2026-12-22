@@ -64,7 +64,7 @@ def test_owner_sql_is_a_checkpoint():
 def test_reset_or_remove_needs_a_confirm_and_check_is_read_only():
     s = _src("06_reset_or_remove")
     assert 'dbutils.widgets.dropdown("mode", "check"' in s
-    assert 'MODE != "check" and dbutils.widgets.get("confirm") != "yes"' in s
+    assert 'MODE != "check" and dbutils.widgets.get("confirm").strip() != MODE' in s
 
 
 def test_owner_sql_records_001_and_grants_as_the_owner():

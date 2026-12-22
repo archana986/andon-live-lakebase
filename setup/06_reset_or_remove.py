@@ -8,7 +8,7 @@
 # MAGIC
 # MAGIC **Demo only.** A real project never resets like this.
 # MAGIC
-# MAGIC Pick a `mode` in **Parameters** (the `{ }` icon), set `confirm` to `yes`, then **Run all**:
+# MAGIC Pick a `mode` in **Parameters** (the `{ }` icon), type the same word (`reset` or `remove`) in `confirm`, then **Run all**:
 # MAGIC
 # MAGIC | mode | What it does |
 # MAGIC |---|---|
@@ -78,10 +78,12 @@ print(f"catalog {CATALOG}, source schema {SOURCE_SCHEMA}")
 # COMMAND ----------
 
 dbutils.widgets.dropdown("mode", "check", ["check", "reset", "remove"])
-dbutils.widgets.dropdown("confirm", "no", ["no", "yes"])
+dbutils.widgets.text("confirm", "")
 MODE = dbutils.widgets.get("mode")
-if MODE != "check" and dbutils.widgets.get("confirm") != "yes":
-    stop(f"mode {MODE} changes things. Set confirm to yes in Parameters, then Run all again.")
+# Type the mode's name to confirm, so an old confirmation never runs a different mode
+# (changing a parameter re-runs this cell right away).
+if MODE != "check" and dbutils.widgets.get("confirm").strip() != MODE:
+    stop(f"mode {MODE} changes things. Type {MODE} in the confirm parameter, then Run all again.")
 
 if MODE == "reset":
     step("R1 feature and recovery branches")
