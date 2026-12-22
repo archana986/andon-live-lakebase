@@ -33,7 +33,7 @@ def branch(name: str) -> str:
     return migrate_lib.branch_resource(PROJECT_ID, name)
 
 
-# ---------- part 1 ----------
+# ---------- prepare ----------
 
 def find_deployer(w) -> str:
     """Application id of the one active andon-live-deployer service principal."""
@@ -48,23 +48,39 @@ def find_deployer(w) -> str:
     return sps[0].application_id
 
 
-def overrides_json(catalog: str) -> str:
-    """Body of .databricks/bundle/<target>/variable-overrides.json. deployer_sp is looked up by name in databricks.yml."""
-    return json.dumps({"catalog": catalog}, indent=2) + "\n"
+SETTINGS_FILE = Path(".databricks") / "andon_settings.json"
 
 
-def write_bundle_overrides(repo_root: Path, catalog: str, targets: Iterable[str] = ("prod", "dev")) -> List[Path]:
-    """Write the git-ignored override files, so the UI Deploy needs no typing."""
-    written = []
-    for t in targets:
+def _name_ok(v: str) -> bool:
+    return bool(v) and v.replace("_", "").isalnum()
+
+
+def save_settings(repo_root: Path, catalog: str, source_schema: str = "andon_demo") -> List[Path]:
+    """Save the one-time settings in the Git folder (git-ignored), plus the deploy settings the Deployments panel reads."""
+    for label, v in (("catalog", catalog), ("source_schema", source_schema)):
+        if not _name_ok(v):
+            raise SetupStop(f"{label} {v!r} must be letters, digits and underscores.")
+    settings = {"catalog": catalog, "source_schema": source_schema}
+    out = Path(repo_root) / SETTINGS_FILE
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(settings, indent=2) + "\n")
+    written = [out]
+    for t in ("dev", "prod"):
         p = Path(repo_root) / ".databricks" / "bundle" / t / "variable-overrides.json"
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(overrides_json(catalog))
+        p.write_text(json.dumps(settings, indent=2) + "\n")
         written.append(p)
     return written
 
 
-# ---------- part 2 ----------
+def load_settings(repo_root: Path) -> dict:
+    p = Path(repo_root) / SETTINGS_FILE
+    if not p.exists():
+        raise SetupStop("No settings yet. Run setup/00_settings first (once).")
+    return json.loads(p.read_text())
+
+
+# ---------- build dev ----------
 
 def require_branches(w, names=("production", "dev"), deploy_hint: str = "dev") -> None:
     try:
@@ -134,7 +150,7 @@ def run_owner_sql(w, repo_root: Path, deployer_id: str) -> str:
     return "001_init.sql applied on production and the deployer can SET ROLE app_schema_owner"
 
 
-# ---------- part 3 ----------
+# ---------- finish dev, promote, finish prod ----------
 
 def load_dev_lookup_lists(w) -> str:
     """The two lookup lists (stations, reason codes) on dev, as plain tables with the synced tables' names.

@@ -25,7 +25,7 @@ targets:
       postgres_synced_tables:
         dim_station_synced:
           synced_table_id: ${var.catalog}.andon_live.dim_station_synced
-          source_table_full_name: ${var.catalog}.andon_demo.dim_station
+          source_table_full_name: ${var.catalog}.${var.source_schema}.dim_station
           branch: projects/andon-live/branches/production
           postgres_database: andon
           primary_key_columns: [station_id]
@@ -37,7 +37,7 @@ targets:
 
         dim_reason_code_synced:
           synced_table_id: ${var.catalog}.andon_live.dim_reason_code_synced
-          source_table_full_name: ${var.catalog}.andon_demo.dim_reason_code
+          source_table_full_name: ${var.catalog}.${var.source_schema}.dim_reason_code
           branch: projects/andon-live/branches/production
           postgres_database: andon
           primary_key_columns: [reason_code]

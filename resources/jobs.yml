@@ -48,6 +48,8 @@ resources:
       parameters:
         - name: catalog
           default: ${var.catalog}
+        - name: source_schema
+          default: ${var.source_schema}
         - name: overwrite
           default: "no"
       tasks:

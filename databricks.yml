@@ -28,6 +28,9 @@ variables:
     description: >-
       Required. Unity Catalog catalog that holds the source andon_demo schema.
       Set it with --var catalog=<your_catalog> or BUNDLE_VAR_catalog. There is no default.
+  source_schema:
+    description: Schema in the catalog that holds the synthetic source tables. Set once in setup/00_settings.
+    default: andon_demo
   project_id:
     description: Lakebase project id.
     default: andon-live
