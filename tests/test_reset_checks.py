@@ -652,3 +652,102 @@ def test_reset_refuses_to_run_a_bundle_command_without_the_catalog(monkeypatch):
     with pytest.raises(SystemExit) as err:
         ctx.bundle("validate", "-t", "dev")
     assert "BUNDLE_VAR_catalog" in str(err.value)
+
+
+# ---- step order: local main is fast-forwarded before the 002 revert check ------------------------
+
+def _load_reset_demo_for_order():
+    name = "reset_demo_order"
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / "reset_demo.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _git_as(cwd, *args):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _pr_merged_on_origin(tmp_path):
+    """A bare origin whose main has the merge that adds 002, and a local clone still at the base commit."""
+    origin = tmp_path / "origin.git"
+    work = tmp_path / "work"
+    local = tmp_path / "local"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(work)], check=True)
+    (work / "app.py").write_text("v1\n")
+    _git_as(work, "add", "-A")
+    _git_as(work, "commit", "-qm", "base")
+    _git_as(work, "remote", "add", "origin", str(origin))
+    _git_as(work, "push", "-q", "origin", "main")
+    subprocess.run(["git", "clone", "-q", str(origin), str(local)], check=True)  # local main = base
+    _git_as(work, "checkout", "-q", "-b", "feat-ack")
+    (work / "migrations").mkdir()
+    (work / "migrations" / "002_ack.sql").write_text("ALTER TABLE t ADD COLUMN acknowledged_at timestamptz;\n")
+    _git_as(work, "add", "-A")
+    _git_as(work, "commit", "-qm", "002 ack")
+    _git_as(work, "checkout", "-q", "main")
+    _git_as(work, "merge", "-q", "--no-ff", "-m", "Merge PR", "feat-ack")
+    _git_as(work, "push", "-q", "origin", "main")  # the PR is merged on GitHub; local main has not pulled
+    return origin, local
+
+
+def _order_ctx(rd, monkeypatch, local):
+    monkeypatch.setattr(rd, "ROOT", local)
+    # Plain git for the remote: the test origin is a local path, not a GitHub URL.
+    monkeypatch.setattr(rd, "git_remote", lambda *args: rd.sh(["git", *args], cwd=local))
+    for var, value in [("GIT_AUTHOR_NAME", "t"), ("GIT_AUTHOR_EMAIL", "t@example.com"),
+                       ("GIT_COMMITTER_NAME", "t"), ("GIT_COMMITTER_EMAIL", "t@example.com")]:
+        monkeypatch.setenv(var, value)
+    ctx = rd.Ctx.__new__(rd.Ctx)
+    ctx.me = "me@example.com"
+    ctx._fetched = False
+    ctx.last_feature_deleted_at = None
+    return ctx
+
+
+def test_the_repo_step_runs_before_the_002_revert_step(monkeypatch):
+    rd = _load_reset_demo_for_order()
+    names = [s.name for s in rd.build_steps(_order_ctx(rd, monkeypatch, ROOT))]
+    assert names.index("no feat-* branch on GitHub or locally") < names.index("repo equals origin/main")
+    assert names.index("repo equals origin/main") < names.index("002 reverted on main")
+    assert names.index("002 reverted on main") < names.index("Git folder freshly cloned")
+
+
+def test_a_behind_main_hides_002_until_it_is_fast_forwarded(tmp_path, monkeypatch):
+    rd = _load_reset_demo_for_order()
+    _, local = _pr_merged_on_origin(tmp_path)
+    ctx = _order_ctx(rd, monkeypatch, local)
+    # The old order checked the revert first: the behind local main has no 002, so it looked clean.
+    assert rd.check_revert(ctx) == []
+    rd.fix_repo(ctx)
+    assert rd.check_revert(ctx), "after the fast-forward, 002 is on main and must be reverted"
+
+
+def test_one_pass_in_the_new_order_reverts_002_and_leaves_main_at_origin(tmp_path, monkeypatch):
+    rd = _load_reset_demo_for_order()
+    _, local = _pr_merged_on_origin(tmp_path)
+    ctx = _order_ctx(rd, monkeypatch, local)
+    steps = {s.name: s for s in rd.build_steps(ctx) if s.name in ("repo equals origin/main", "002 reverted on main")}
+    for name in ("repo equals origin/main", "002 reverted on main"):
+        step = steps[name]
+        if step.check():
+            step.fix()
+        assert step.check() == [], name
+    assert not (local / "migrations" / "002_ack.sql").exists()
+    assert _git_as(local, "rev-parse", "main") == _git_as(local, "rev-parse", "origin/main")
+    # The revert is a new commit on top of the merge, pushed to origin. Nothing was rewritten.
+    assert _git_as(local, "log", "--oneline", "-1", "origin/main").split(" ", 1)[1].startswith("Revert")
+
+
+def test_the_revert_step_refuses_before_the_fast_forward_when_main_has_local_work(tmp_path, monkeypatch):
+    rd = _load_reset_demo_for_order()
+    _, local = _pr_merged_on_origin(tmp_path)
+    (local / "app.py").write_text("local edit\n")
+    _git_as(local, "commit", "-qam", "local only")
+    ctx = _order_ctx(rd, monkeypatch, local)
+    with pytest.raises(rd.reset_lib.ResetError):
+        rd.fix_repo(ctx)

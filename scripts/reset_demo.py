@@ -773,8 +773,9 @@ def build_steps(ctx: Ctx) -> List[Step]:
     s.append(Step("no feat-ack in Lakebase (and no try-*, fb-*)", lambda: check_lakebase_branches(ctx), lambda: fix_lakebase_branches(ctx)))
     # Delete GitHub feat-* branches BEFORE re-cloning the Git folder so the fresh clone never fetches stale feat-* refs.
     s.append(Step("no feat-* branch on GitHub or locally", lambda: check_remote_branch(ctx), lambda: fix_remote_branch(ctx)))
-    s.append(Step("002 reverted on main", lambda: check_revert(ctx), lambda: fix_revert(ctx)))
+    # Fast-forward local main to origin/main BEFORE checking whether 002 is on main, so a merged PR on origin is seen in one pass.
     s.append(Step("repo equals origin/main", lambda: check_repo(ctx), lambda: fix_repo(ctx)))
+    s.append(Step("002 reverted on main", lambda: check_revert(ctx), lambda: fix_revert(ctx)))
     s.append(Step("Git folder freshly cloned", lambda: check_git_folder_fresh(ctx), lambda: fix_git_folder_reclone(ctx), always_fix=True))
     s.append(Step("Git folder has bundle variable overrides", lambda: check_bundle_overrides(ctx), lambda: fix_bundle_overrides(ctx)))
     s.append(Step("Git folder at origin/main", lambda: check_git_folder(ctx, True), lambda: fix_git_folder(ctx)))
