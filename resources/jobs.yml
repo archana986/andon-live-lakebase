@@ -39,7 +39,7 @@ resources:
           notebook_task:
             notebook_path: ../notebooks/migrate.ipynb
 
-    # Forkers only: creates the andon_demo source schema with synthetic data (F6).
+    # Forkers only: creates the andon_demo source schema with synthetic data.
     # Run it once before the seed. A table that already has rows is kept unless overwrite=yes.
     create-source-data:
       name: andon-live-create-source-data${var.job_suffix}

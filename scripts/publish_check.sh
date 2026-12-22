@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Read-only check before the repo goes public (H3 item 3). Changes nothing on GitHub.
+# Read-only check before the repo goes public. Changes nothing on GitHub.
 #
 #   scripts/publish_check.sh [owner/repo]     exit 0 when every check passes, 1 with one line per failure
 #
@@ -8,8 +8,10 @@
 #   1. no GitHub Actions workflow runs (their logs print the workspace id and account id from the IP ACL error)
 #   2. exactly one commit on main (no history to leak)
 #   3. exactly one branch, main
+#   4. scripts/scan_private.sh reports 0 hits
 # Deleting runs or squashing history is done by hand at publish time, with the owner's OK. This script never does it.
 set -uo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [ $# -gt 0 ]; then
   REPO="$1"
@@ -58,6 +60,11 @@ if [ "$branches_ok" -eq 1 ]; then
     if [ "$b" = "main" ]; then has_main=1; else fail "branch '$b' exists besides main; delete it by hand before publishing"; fi
   done <<< "$branches"
   [ "$has_main" -eq 1 ] || fail "$REPO has no main branch"
+fi
+
+# 4. Private-value scan on the local tracked tree.
+if ! bash "$SCRIPT_DIR/scan_private.sh" >/dev/null 2>&1; then
+  fail "scripts/scan_private.sh reported private-value hits"
 fi
 
 if [ "$failures" -eq 0 ]; then

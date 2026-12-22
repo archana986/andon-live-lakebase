@@ -1,4 +1,4 @@
-"""Pull-request dry run (F3): an isolated Lakebase project owned by the CI service principal.
+"""Pull-request dry run: an isolated Lakebase project owned by the CI service principal.
 
     python scripts/ci/pr_dry_run.py ensure-base       create andon-live-ci (if missing), apply 001 only, seed synthetic data
     python scripts/ci/pr_dry_run.py run    --pr 12    create ci-pr-12 from base, apply 002+, run branch tests, comment

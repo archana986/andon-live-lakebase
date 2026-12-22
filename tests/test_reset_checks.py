@@ -1,4 +1,4 @@
-"""H1 fixes (F1, F2, F3, F6, F7, B2, B5, B6 and the scrub). Fakes only: no network, no workspace.
+"""Reset, branch view, CI, and setup checks. Fakes only: no network, no workspace.
 
 Arrange-Act-Assert. Each rule has a happy path, an edge case and a failure path.
 """
@@ -499,7 +499,7 @@ def test_scanner_fires_on_a_known_bad_value(tmp_path):
     (repo / "scripts").mkdir(parents=True)
     (repo / "scripts" / "scan_private.sh").write_text((ROOT / "scripts" / "scan_private.sh").read_text())
     (repo / "scripts" / "scan_private.sh").chmod(stat.S_IRWXU)
-    (repo / "notes.md").write_text("profile: " + "azure" + "-aiquery\n")
+    (repo / "notes.md").write_text("host: ad" + "b-12345678" + "90123456\n")
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
     proc = subprocess.run([str(repo / "scripts" / "scan_private.sh")], cwd=repo, capture_output=True, text=True)

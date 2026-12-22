@@ -1,4 +1,4 @@
-"""H3 fixes: bundle variable overrides (item 1), fast-forward a behind main (item 5), the feature-branch
+"""Bundle variable overrides, fast-forward a behind main, the feature-branch
 schema check (6c), and the installed-skill drift check (6d).
 
 Fakes only, except the fast-forward tests, which use real temporary git repositories.

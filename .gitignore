@@ -9,4 +9,15 @@ __pycache__/
 .DS_Store
 ISAAC_*.md
 CLICK_THROUGH.html
+private/
 private/evidence/raw/
+*.mp4
+*.mov
+capture_*/
+dryrun_*/
+*HANDOFF*.md
+*_RUN_SHEET*.md
+STEP_LOG.md
+*.log
+TRANSCRIPT_*.md
+RESUME_*.md

@@ -136,7 +136,7 @@ docs/                 SETUP.md (the one setup path), images/architecture.png, de
 
 This demo runs each step by hand so you can see it. A production setup keeps the same shape and automates it: a pull request creates a branch for the change, the migrations run on that branch, the tests run against it, and the branch is deleted when the pull request closes. The deploy to production runs from CI as a service principal, and the migrate job runs as the deployer. The repo already has the pull-request dry run in `.github/workflows/pr-dry-run.yml`.
 
-**In real use:** keep production in its own Lakebase project. Anything that can create branches in a project needs `CAN_MANAGE` on the whole project, which can also change that project's protected branch. This demo uses one project (`andon-live`) so branching from production data is visible on stage; CI runs in its own isolated project (`andon-live-ci`) with zero permissions on `andon-live`.
+**In real use:** keep production in its own Lakebase project. Anything that can create branches in a project needs `CAN_MANAGE` on the whole project, which can also change that project's protected branch. This demo uses one project (`andon-live`) so branching from production data is visible in a live demo; CI runs in its own isolated project (`andon-live-ci`) with zero permissions on `andon-live`.
 
 ## What we simplified
 

@@ -5,9 +5,9 @@ Usage (normally through scripts/reset-demo.sh):
   python scripts/reset_demo.py --yes [--profile P]      do it
   python scripts/reset_demo.py --check [--profile P]    read-only; prints "Starting state OK" or what differs (exit 1)
   python scripts/reset_demo.py --warm [--profile P]     wake both Lakebase computes
-  python scripts/reset_demo.py --check-branch feat-x    read-only; prints OK when the Git folder's feat-x equals main (F1)
-  python scripts/reset_demo.py --check-promotion dev    read-only; STOP when the app predates the last bundle deploy (B2)
-  python scripts/reset_demo.py --check-feature feat-x   read-only; the feature branch has the new migration's columns, dev and production do not (H3 6c)
+  python scripts/reset_demo.py --check-branch feat-x    read-only; prints OK when the Git folder's feat-x equals main
+  python scripts/reset_demo.py --check-promotion dev    read-only; STOP when the app predates the last bundle deploy
+  python scripts/reset_demo.py --check-feature feat-x   read-only; the feature branch has the new migration's columns, dev and production do not
 
 What the starting state is:
   * repo on main, equal to origin/main; Git folder on main at the same commit; no feat-* branch on GitHub
@@ -177,7 +177,7 @@ def check_repo(ctx: Ctx) -> List[str]:
 
 
 def fix_repo(ctx: Ctx) -> None:
-    """Bring a local main that is strictly behind origin/main up to date. Refuse anything else (H3 item 5).
+    """Bring a local main that is strictly behind origin/main up to date. Refuse anything else.
 
     The 12/18 reset failed because the local copy had not pulled a PR merged on GitHub. Fetch was not enough.
     """
@@ -215,7 +215,7 @@ def fix_git_folder(ctx: Ctx):
 
 # Files Genie Code edits in Beat 3 (the Git folder keeps uncommitted edits across a branch switch, found in G3 run 3),
 # and the folders where it adds files.
-GIT_FOLDER_EDITED_FILES = COMPARE_FILES + ["tests/test_migrate_lib.py", "tests/test_wp4_notebooks_and_bundle.py"]
+GIT_FOLDER_EDITED_FILES = COMPARE_FILES + ["tests/test_migrate_lib.py", "tests/test_notebooks_and_bundle.py"]
 GIT_FOLDER_ADD_DIRS = ["migrations", "tests/integration"]
 
 
@@ -275,7 +275,7 @@ def fix_git_folder_reclone(ctx: Ctx) -> None:
     existing = ctx.find_git_folder()
     if existing is not None:
         reset_lib.assert_matching_repo_url(getattr(existing, "url", None), expected_url)
-    # Read the catalog before anything is deleted, so a missing value stops the reset with nothing changed (H3 item 1).
+    # Read the catalog before anything is deleted, so a missing value stops the reset with nothing changed.
     catalog = catalog_from_env()
     if existing is not None:
         print(f"      deleting Git folder repo object id={existing.id} ({existing.url})")
@@ -318,7 +318,7 @@ def fix_git_folder_reclone(ctx: Ctx) -> None:
 
 
 def _write_bundle_overrides(ctx: Ctx, catalog: str) -> None:
-    """Write {"catalog": ...} as the bundle variable override for each target in the Git folder (H3 item 1).
+    """Write {"catalog": ...} as the bundle variable override for each target in the Git folder.
 
     The UI deploy reads this file (the workspace shows "Variable overrides enabled"). The CLI docs do not say so,
     but the 12/18 capture showed the UI reading it. The file is git-ignored, so the Git dialog stays clean.
@@ -337,7 +337,7 @@ def _write_bundle_overrides(ctx: Ctx, catalog: str) -> None:
 
 
 def check_bundle_overrides(ctx: Ctx) -> List[str]:
-    """Each bundle target has its variable-overrides.json in the Git folder (H3 item 1)."""
+    """Each bundle target has its variable-overrides.json in the Git folder."""
     problems = []
     root = _git_folder_root(ctx)
     for target in reset_lib.BUNDLE_TARGETS:
@@ -468,7 +468,7 @@ def fix_remote_branch(ctx: Ctx):
 
 
 def check_feature_branch(ctx: Ctx, name: str) -> str:
-    """`--check-branch feat-x`: the Git folder's copy of the feature branch must be exactly origin/main (F1)."""
+    """`--check-branch feat-x`: the Git folder's copy of the feature branch must be exactly origin/main."""
     reset_lib.assert_feature_branch(name)
     ctx.fetch()
     main_sha = git("rev-parse", "origin/main").strip()
@@ -478,7 +478,7 @@ def check_feature_branch(ctx: Ctx, name: str) -> str:
 
 
 def check_promotion(ctx: Ctx, target: str) -> Tuple[bool, str]:
-    """`--check-promotion dev|prod`: the app must run code from after the last bundle deploy (B2)."""
+    """`--check-promotion dev|prod`: the app must run code from after the last bundle deploy."""
     app = TARGETS[target][1]
     a = ctx.w.apps.get(app)
     deployment = getattr(a, "active_deployment", None)
@@ -492,7 +492,7 @@ def check_promotion(ctx: Ctx, target: str) -> Tuple[bool, str]:
 
 
 def check_feature(ctx: Ctx, name: str) -> Tuple[List[str], List[str]]:
-    """`--check-feature NAME` (H3 6c): read-only. Returns (new columns, problems).
+    """`--check-feature NAME`: read-only. Returns (new columns, problems).
 
     The new columns are the ADD COLUMN names in the migration(s) the Git folder has that origin/main lacks.
     The feature branch must have them; dev and production must not. Each database read runs in a READ ONLY transaction.
@@ -541,7 +541,7 @@ def run_feature_check(ctx: Ctx, name: str) -> int:
 
 
 def check_skill_drift(ctx: Ctx) -> Tuple[List[str], List[str]]:
-    """H3 6d, read-only: the installed skill in your user folder must equal skills/<skill>/SKILL.md byte for byte.
+    """Read-only: the installed skill in your user folder must equal skills/<skill>/SKILL.md byte for byte.
 
     Returns (problems, warnings). The workspace-wide copy is only a warning: the precedence between the two copies is
     not documented, and you may not be a workspace admin.
@@ -806,7 +806,7 @@ def run_check(ctx: Ctx, include_promotion: bool = False, include_skills: bool = 
             print(f"{'ok  ' if ok else 'FAIL'} {t}: {line}")
             bad += not ok
     if include_skills:
-        # H3 6d: the installed Genie Code skills must match the repo. Only --check asks for this (read-only).
+        # The installed Genie Code skills must match the repo. Only --check asks for this (read-only).
         problems, warnings = check_skill_drift(ctx)
         print(f"{'ok  ' if not problems else 'FAIL'} installed Genie Code skills match skills/")
         for p in problems:
@@ -857,9 +857,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     mode.add_argument("--yes", action="store_true", help="apply the reset")
     mode.add_argument("--check", action="store_true", help="read-only: verify the starting state")
     mode.add_argument("--warm", action="store_true", help="wake both Lakebase computes")
-    mode.add_argument("--check-branch", metavar="NAME", help="read-only: the Git folder's feat-NAME must equal main (F1)")
-    mode.add_argument("--check-promotion", metavar="TARGET", choices=sorted(TARGETS), help="read-only: the app must run code from after the last bundle deploy (B2)")
-    mode.add_argument("--check-feature", metavar="NAME", help="read-only: the feature branch has the new migration's columns; dev and production do not (H3 6c)")
+    mode.add_argument("--check-branch", metavar="NAME", help="read-only: the Git folder's feat-NAME must equal main")
+    mode.add_argument("--check-promotion", metavar="TARGET", choices=sorted(TARGETS), help="read-only: the app must run code from after the last bundle deploy")
+    mode.add_argument("--check-feature", metavar="NAME", help="read-only: the feature branch has the new migration's columns; dev and production do not")
     args = ap.parse_args(argv)
     try:
         # B6: the first call of every mode is an authenticated one. An expired login stops here, before anything runs.

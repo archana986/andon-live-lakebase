@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One ordered setup path for Andon Live (F7). Runs each step, prints its name and result,
+# One ordered setup path for Andon Live. Runs each step, prints its name and result,
 # and stops at the first failure. Steps that need a person print the exact click path and stop.
 #
 #   scripts/setup.sh -p <profile> --catalog <catalog>                  do it

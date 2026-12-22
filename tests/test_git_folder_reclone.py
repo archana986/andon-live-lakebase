@@ -1,4 +1,4 @@
-"""H1b fixes (Git folder re-clone, standalone CI project, UI status fixes, origin/main comparison).
+"""Git folder re-clone, standalone CI project, UI status fixes, and origin/main comparison.
 
 Fakes only: no network, no live workspace.
 """
@@ -130,7 +130,7 @@ class _FakeReposAPI:
         self._next_id = 500
 
     def list(self, path_prefix=""):
-        return []  # H1c: repos.list can return nothing for a newly cloned Git folder
+        return []  # repos.list can return nothing for a newly cloned Git folder
 
     def get(self, repo_id):
         for repo in self.repos:
@@ -213,7 +213,7 @@ def test_reclone_refuses_when_existing_repo_url_differs(monkeypatch):
 def test_reclone_deletes_repo_object_reclones_writes_state_and_passes_check(monkeypatch, capsys):
     rd = _load_module("reset_demo", "scripts/reset_demo.py")
     monkeypatch.setattr(rd, "origin_repo_url", lambda: "https://github.com/org/andon-live-lakebase")
-    monkeypatch.setenv("BUNDLE_VAR_catalog", "test_catalog")  # the reclone writes the bundle overrides (H3 item 1)
+    monkeypatch.setenv("BUNDLE_VAR_catalog", "test_catalog")  # the reclone writes the bundle overrides
 
     ctx = rd.Ctx.__new__(rd.Ctx)
     ctx.me = "me@example.com"
@@ -383,7 +383,7 @@ def test_setup_and_readme_document_project_isolation_and_real_acls():
     assert "CAN_MANAGE" in readme
 
 
-# ---- Part 3: UI status fixes, H1 wording fix, and G2 finding 1 (origin/main) ----
+# ---- Part 3: UI status fixes, wording fix, and origin/main comparison ----
 
 def test_branches_page_marks_live_and_parses_with_node():
     html = (ROOT / "app" / "static" / "branches.html").read_text()
@@ -444,7 +444,7 @@ def test_g2_finding_1_compares_against_origin_main_not_local_working_tree(tmp_pa
     run_git(repo, "commit", "-qm", "initial")
     run_git(repo, "push", "-q", "-u", "origin", "main")
 
-    # Now switch to a feature branch and dirty the working tree (simulating Claude reviewing a branch).
+    # Now switch to a feature branch and dirty the working tree (simulating a reviewer on a branch).
     run_git(repo, "checkout", "-q", "-b", "fix/local-review")
     (repo / "app" / "app.py").write_bytes(b"local-branch-edit")
     (repo / "migrations" / "002_extra.sql").write_text("-- local extra\n")

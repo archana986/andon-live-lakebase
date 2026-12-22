@@ -216,7 +216,7 @@ def close_stop(stop_id: int, conn=Depends(get_conn)):
 
 @app.get("/api/branches")
 def branches_info(conn=Depends(get_conn)):
-    """Read-only (F2): the bound branch, its schema version, and what it adds compared with its parent.
+    """Read-only: the bound branch, its schema version, and what it adds compared with its parent.
 
     The diff reads pg_catalog, so it needs no table grants. Reading the parent needs this app's role to
     log in there; when it cannot, diff_error says so and the rest of the page still works.

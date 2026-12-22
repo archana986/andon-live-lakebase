@@ -18,7 +18,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 PROTECTED_BRANCHES = frozenset({"dev", "production"})
 _RESETTABLE_RE = re.compile(r"^(feat-ack|recover-\d{4}|fb-[a-z0-9-]+|try-\d+)$")
-# Git feature branches: every feat-* name (Dec 8: a stale feat-ack made Genie Code skip the app code).
+# Git feature branches: every feat-* name (a stale feat-ack can make the agent skip writing the app code).
 _FEATURE_GIT_RE = re.compile(r"^feat-[a-z0-9-]+$")
 
 # The seeded stops. Ids 1..200 are the baseline. Everything above 200 is created by a demo run.
@@ -39,7 +39,7 @@ BASELINE_COUNTS = {"OPEN": 6, "CLOSED": 194}
 BASELINE_FINGERPRINT = "9c4e1137edf63c1859c8f3949408ff8f"
 # The six open seed stops are 72 seconds apart (re-spaced 2026-12-07 so the board shows them all inside the
 # 15-minute target), and the newest is 1 minute old after a refresh. Older than this, the board shows days-old
-# stops on stage, so the reset shifts every baseline row forward (refresh_times).
+# stops in a live demo, so the reset shifts every baseline row forward (refresh_times).
 FRESH_MAX_AGE_MIN = 60
 
 FINGERPRINT_SQL = (
@@ -317,7 +317,7 @@ def promotion_message(app: str, app_deployed_at, bundle_deployed_at) -> Tuple[bo
     return True, f"OK: {app} was deployed after the last bundle deploy"
 
 
-# ---- retries for database checks (B5) -------------------------------------------
+# ---- retries for database checks ------------------------------------------------
 
 def with_retries(fn: Callable, attempts: int = 3, backoff_s: Tuple[float, ...] = (2.0, 4.0),
                  sleep: Callable[[float], None] = lambda s: None, log: Callable = print):
@@ -504,7 +504,7 @@ def assert_safe_to_push_main(run: Runner) -> None:
         raise ResetError(f"main has {len(ahead)} commits not on origin/main; push them first (the reset pushes only its revert)")
 
 
-# ---- H3: bundle variable overrides, feature-branch schema check, installed-skill drift --------
+# ---- bundle variable overrides, feature-branch schema check, installed-skill drift ------------
 
 # The bundle targets a UI deploy runs against (databricks.yml: dev and prod).
 BUNDLE_TARGETS = ("dev", "prod")

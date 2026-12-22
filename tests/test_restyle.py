@@ -19,7 +19,7 @@ import app as andon_app  # noqa: E402
 import psycopg  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "tests"))
-from test_wp5_app import ENDPOINT, FakeConn  # noqa: E402
+from test_app import ENDPOINT, FakeConn  # noqa: E402
 
 UI_FILES = [STATIC / "style.css", STATIC / "shell.js", STATIC / "board.html", STATIC / "operator.html", STATIC / "icons.svg"]
 COLOR_LITERAL = re.compile(r"#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|\b(?:white|black|red|green|blue|orange|yellow|gray|grey)\b\s*[;,)}]")

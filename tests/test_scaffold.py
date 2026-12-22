@@ -1,4 +1,4 @@
-"""WP2 scaffold checks: layout, bundle skeleton, and no private info in the repo.
+"""Scaffold checks: layout, bundle skeleton, and no private info in the repo.
 
 These tests read files only. No network, no workspace access.
 """

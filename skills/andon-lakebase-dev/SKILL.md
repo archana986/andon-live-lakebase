@@ -58,7 +58,7 @@ BRANCH = GIT_BRANCH  # the Lakebase branch has the same name as the Git branch
 
 If the user names a different branch than `GIT_BRANCH`, stop. Do not guess.
 
-**The feature must be new.** Before you write anything, check the Git folder's copy of the code. If `app/app.py` already has the `/ack` route, or `migrations/002_ack.sql` already exists, STOP and say: "this branch already has the feature; it is not a fresh branch from main." A feature branch must be created from `main`. Never pick an existing `feat-ack` from the branch list, because a leftover branch already has the code and the migration is then skipped (this happened on Dec 8).
+**The feature must be new.** Before you write anything, check the Git folder's copy of the code. If `app/app.py` already has the `/ack` route, or `migrations/002_ack.sql` already exists, STOP and say: "this branch already has the feature; it is not a fresh branch from main." A feature branch must be created from `main`. Never pick an existing `feat-ack` from the branch list, because a leftover branch already has the code and the migration is then skipped.
 
 ## Step 2: create the Lakebase branch (skip if it already exists)
 

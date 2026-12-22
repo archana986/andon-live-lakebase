@@ -1,4 +1,4 @@
-"""WP3 static checks on resources/lakebase.yml (no network, no workspace access)."""
+"""Static checks on resources/lakebase.yml (no network, no workspace access)."""
 from pathlib import Path
 
 import pytest
@@ -73,7 +73,7 @@ def test_dev_scales_to_zero_and_prod_suspends_slowly(res):
 def test_roles_and_databases_are_not_in_the_bundle(res):
     # The API rejects NO_LOGIN roles, and a database needs a role resource,
     # so both are created outside the bundle (docs/SETUP.md).
-    # WP4 adds one role: the deployer service principal (an OAuth login role).
+    # The migrate job adds one role: the deployer service principal (an OAuth login role).
     roles = res.get("postgres_roles", {})
     assert set(roles) <= {"deployer"}
     for r in roles.values():

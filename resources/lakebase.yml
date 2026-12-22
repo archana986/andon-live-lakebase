@@ -2,7 +2,7 @@
 #
 # Everything lives under the prod target on purpose. The project is shared
 # infrastructure: the prod target owns it and `databricks bundle deploy -t prod`
-# creates it once. The dev target deploys only the dev app (WP5), bound to the
+# creates it once. The dev target deploys only the dev app, bound to the
 # dev branch that this file creates. Declaring the project in both targets would
 # make each target's state try to create the same project.
 #

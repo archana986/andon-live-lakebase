@@ -1,4 +1,4 @@
-"""WP8: the Beat 5 helpers. Unit tests only, no network."""
+"""The Beat 5 PITR helpers. Unit tests only, no network."""
 import json
 import sys
 from datetime import datetime, timedelta, timezone

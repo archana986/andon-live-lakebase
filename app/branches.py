@@ -1,4 +1,4 @@
-"""Read-only branch view (F2): the bound branch, its applied version, and its schema diff against the parent.
+"""Read-only branch view: the bound branch, its applied version, and its schema diff against the parent.
 
 There is no schema-diff API, so the diff reads the catalog directly. It uses pg_catalog (pg_attribute,
 pg_constraint), which PostgreSQL lets every role read, so the app role needs no new grants.

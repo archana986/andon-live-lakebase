@@ -1,4 +1,4 @@
-# Pull-request dry run (F3). Runs in its own Lakebase project (andon-live-ci), owned by the CI service
+# Pull-request dry run. Runs in its own Lakebase project (andon-live-ci), owned by the CI service
 # principal with zero access to andon-live. `ensure-base` keeps the base branch at 001 + synthetic seed;
 # each PR creates ci-pr-<number> from base, applies 002+, runs branch tests, and posts one PR comment.
 # On close the branch is deleted. Forks have no CI secrets, so the run skips with a note (green).

@@ -1,4 +1,4 @@
-"""H1d fixes: ensure_postgres_role_and_db against SDK >=0.170.0 live behavior.
+"""Tests for ensure_postgres_role_and_db against SDK >=0.170.0 live behavior.
 
 Fakes only: no network, no live workspace.
 """

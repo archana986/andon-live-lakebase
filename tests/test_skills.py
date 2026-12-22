@@ -1,4 +1,4 @@
-"""WP6: the Genie Code skills, AGENTS.md and the install script."""
+"""The Genie Code skills, AGENTS.md and the install script."""
 import json
 import os
 import re
@@ -122,7 +122,7 @@ RULE_TOPICS = {
     "unaccepted changes never run": ("Never execute, import or apply a file that has unaccepted changes",
                                      "Never execute, import or apply a file that has unaccepted changes"),
 }
-ONLY_IN_SKILL = set()  # H3 6a: the confirmation rule is now a checkpoint rule that AGENTS.md states too
+ONLY_IN_SKILL = set()  # The confirmation rule is now a checkpoint rule that AGENTS.md states too
 ONLY_IN_AGENTS = {"No passwords or tokens in files"}
 
 
@@ -156,7 +156,7 @@ def test_a_new_rule_in_only_one_file_is_caught():
 
 PRIVATE = [
     (r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}", "email"),
-    # Bracketed characters keep this file from matching the repo-wide scan in test_wp2_scaffold.
+    # Bracketed characters keep this file from matching the repo-wide scan in test_scaffold.
     (r"azuredatabrick[s]\.net|databricksapp[s]\.com|cloud\.databrick[s]\.com", "workspace host"),
     (r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", "uuid"),
     (r"\bG[M]\b|Vizien[t]|General Motor[s]", "customer name"),
@@ -249,7 +249,7 @@ def test_install_accepts_the_old_user_only_flag_as_the_default(fake_cli):
     assert "/Workspace/.assistant" not in log.read_text()
 
 
-# ---- H3 6a/6b: checkpoints, not chat questions; unaccepted changes never run -----------------
+# ---- checkpoints, not chat questions; unaccepted changes never run -------------------------
 
 CHECKPOINT_WORDS = ["`apply`", "`verify`"]
 

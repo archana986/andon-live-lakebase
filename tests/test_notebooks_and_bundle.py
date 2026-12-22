@@ -1,4 +1,4 @@
-"""Structure checks for the WP4 notebooks, job definitions and migration folder."""
+"""Structure checks for the notebooks, job definitions and migration folder."""
 import json
 import re
 from pathlib import Path
@@ -95,7 +95,7 @@ def test_migrations_are_forward_only():
     assert not any("undo" in n or "down" in n for n in names)
 
 
-# ---- WP4 review changes -------------------------------------------------
+# ---- Migration and bundle review checks ---------------------------------
 
 import yaml  # noqa: E402
 

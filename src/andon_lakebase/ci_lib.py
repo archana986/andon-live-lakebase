@@ -1,4 +1,4 @@
-"""Pure helpers for the pull-request dry run (F3): branch names, the delete guard, the PR comment, the column diff.
+"""Pure helpers for the pull-request dry run: branch names, the delete guard, the PR comment, the column diff.
 
 No network imports, so the tests run with fakes. The runner is scripts/ci/pr_dry_run.py and the
 workflow is .github/workflows/pr-dry-run.yml.

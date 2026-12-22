@@ -1,4 +1,4 @@
-"""WP5: the Andon Live app. Unit tests use a fake database, no network."""
+"""The Andon Live app. Unit tests use a fake database, no network."""
 import re
 import sys
 from pathlib import Path
