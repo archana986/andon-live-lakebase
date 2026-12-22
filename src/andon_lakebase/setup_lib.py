@@ -475,6 +475,15 @@ def remove_everything(w, catalog: str, source_schema: str, user: str, repo_root:
             done.append(f"synced table {t}")
         except Exception:  # noqa: BLE001
             pass
+    # A synced table's pipeline can outlive the table: delete the leftovers.
+    prefix = f"Synced table: {catalog}.andon_live."
+    for pl in w.pipelines.list_pipelines():
+        if (pl.name or "").startswith(prefix):
+            try:
+                w.pipelines.delete(pl.pipeline_id)
+                done.append(f"pipeline {pl.name}")
+            except Exception:  # noqa: BLE001
+                pass
     try:
         from databricks.sdk.common.types.fieldmask import FieldMask
         from databricks.sdk.service.postgres import Branch, BranchSpec
