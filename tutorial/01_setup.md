@@ -1,173 +1,190 @@
 # Chapter 01: Setup
 
-**Goal:** deploy Andon Live to your workspace, do the person steps that the script cannot do, look at the running demo once, and pass the starting-state gate.
+**Goal:** build all the infrastructure and the original app in your workspace, the way the rest of the tutorial works: **build on `dev` first, check it, then promote to `production`**. Then look at the running demo once.
 
-**Time:** most of an hour. The script itself takes a few minutes. Your person steps are the slow part.
+**Time:** about 45 minutes, mostly waiting for the apps to start.
 
-Every step is numbered. Do them in order. Setup steps are labeled **A** (one for each action), the running-demo steps keep their numbers, and the chapter ends with the gate.
+**Everything happens in the Databricks workspace.** You need no laptop and no CLI. Each step has a short **Prefer the CLI?** line for people who want it.
 
-### A1 Clone the repository and sign in
+| Step | Where | What |
+|---|---|---|
+| A1 | Workspace | Git folder for this repository |
+| A2 | Settings | The deployer service principal |
+| A3 | `setup/00_settings` | Your settings, once |
+| A4 | `setup/01_prepare` + **Deploy dev** | Source data; the Lakebase project and the `dev` branch |
+| A5 | `setup/02_build_dev` + **Deploy dev** | The database and lookup lists on dev; the dev app |
+| A6 | `setup/03_finish_dev` | Schema 001 and sample stops on dev; **you check the dev app** |
+| A7 | **Deploy prod** | The promotion |
+| A8 | `setup/04_promote_prod` | The one-time production bootstrap (a checkpoint) |
+| A9 | `setup/05_finish_prod` | Production finished; the starting-state check |
 
-**Do**
+Steps 1.1 to 1.4 then look at the running demo.
 
-1. Clone your copy of the repository and go into it:
-
-```bash
-git clone https://github.com/<you>/andon-live-lakebase.git
-cd andon-live-lakebase
-```
-2. Sign in to the CLI with your profile: `databricks auth login --profile <profile>`. A browser window opens. Finish the sign-in there.
-3. Create a virtual environment and install the test requirements:
-
-```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-```
-4. Run the unit tests. They need no workspace:
-
-```bash
-.venv/bin/python -m pytest tests -q --ignore=tests/integration
-```
-
-**You should see**
-
-- The browser shows that the CLI login completed.
-- The pytest line ends with `passed` and no failures.
-
-**If not**
-
-- A command prints `Log in first: databricks auth login --profile <profile>`: your login expired. Run that command and start again.
-- `python3 -m venv` fails: install Python 3 with `venv`, then repeat the command.
-
-### A2 Create the Git folder (a person, once)
+### A1 Create the Git folder (workspace)
 
 **Do**
 
-1. In the workspace, choose **Create**, then **Git folder**.
-2. Git repository URL: your GitHub repository. Provider: **GitHub**.
-3. Path: `/Workspace/Users/<you>/andon-live-lakebase`.
-4. Branch: `main`. Create the folder.
+1. Go to **Workspace**, open your home folder, and click the blue **Create** button (top right), then **Git folder**. (The sidebar **New** menu has no Git folder item.)
+2. Paste your repository URL. **Git provider** fills in as **GitHub** and **Git folder name** as `andon-live-lakebase`. Click **Create Git folder**.
+3. If the dialog says **Authentication needed for cloning**, keep **Link Git account**, click **Link**, approve the Databricks app on GitHub (include this repository), come back, and click **Clone**.
 
 **You should see**
 
-- The Git folder appears at that path, and its branch chip reads `main`.
+- The folder `andon-live-lakebase` in your home folder, and the branch chip reads `main`.
 
 **If not**
 
-- The workspace cannot read the private repository: save a fine-grained GitHub token that includes the repository, and make it the default for GitHub: `databricks git-credentials update <id> gitHub --is-default-for-provider -p <profile>`. Then create the Git folder again.
+- **Clone** stays greyed out: the Git credential isn't saved yet. Finish step 3, or choose **Personal access token** and paste a GitHub token that can read the repository.
 
-### A3 Create the deployer service principal (a person, once)
+Prefer the CLI? `databricks repos create <repository URL> gitHub --path /Workspace/Users/<you>/andon-live-lakebase`.
+Docs: [Git folders](https://docs.databricks.com/aws/en/repos/git-operations-with-repos), [Git credentials](https://docs.databricks.com/aws/en/repos/get-access-tokens-from-git-provider).
+
+### A2 Create the deployer service principal (workspace settings)
+
+Production is changed only by this service principal, never by a person directly.
 
 **Do**
 
-1. Create it with no secret: `databricks service-principals create --display-name andon-live-deployer -p <profile>`.
-2. In the workspace, go to **Settings**, then **Identity and access**, then **Service principals**. Open `andon-live-deployer`, then **Permissions**.
-3. Give yourself **Use**. Being a workspace admin is not enough: the permission must be set on this service principal.
+1. Go to **Settings**, **Identity and access**, **Service principals**, and click **Add service principal**.
+2. Type `andon-live-deployer`, choose **Add new service principal to account and workspace**, keep the default entitlements (not **Admin**), and click **Add service principal**.
+3. Open its **Permissions** tab. You are listed with **Manage** only. Click **Grant access**, pick yourself, add **Use** (keep Manage), and click **Save**.
 
 **You should see**
 
-- The service principal is listed, and your user has **Use** in its permissions.
+- The details page with an **Application Id**, and on **Permissions** your row reads **Manage, Use**. The service principal has no secret, and needs none.
 
 **If not**
 
-- The setup script stops with exit code 3 and says the deployer does not exist yet. Finish this step and run the script again.
+- The notebooks later say `No service principal named andon-live-deployer`: check the exact name.
 
-### A4 Run the setup script
+Prefer the CLI? `databricks service-principals create --display-name andon-live-deployer`, then grant yourself **Use** in the UI.
+Docs: [Service principals](https://docs.databricks.com/aws/en/admin/users-groups/service-principals), [Manage service principals](https://docs.databricks.com/aws/en/admin/users-groups/manage-service-principals).
+
+![The new service principal](images/01_setup/a2_01_deployer_created.png)
+![Grant yourself Use](images/01_setup/a2_02_grant_use.png)
+![Manage and Use](images/01_setup/a2_03_manage_use.png)
+
+### A3 Your settings, once (`setup/00_settings`)
 
 **Do**
 
-1. Preview the steps without changing anything: `scripts/setup.sh -p <profile> --catalog <catalog> --dry-run`.
-2. Run it: `scripts/setup.sh -p <profile> --catalog <catalog>`.
-3. When it stops, read the message. It tells you whether a person step is next. Do that step, then run the same command again. Running it again is safe.
+1. Open `setup/00_settings` in the Git folder. Attach **Serverless** and click **Run all**.
+2. It creates two settings in **Parameters** (the `{ }` icon on the left): `catalog` (your workspace's default catalog) and `source_schema` (`andon_demo`). If you need another catalog, change it there and click **Run all** again.
 
 **You should see**
 
-- Each step prints `== <number> <name>`, then `ok: ...` when it passes.
-- It stops at the first failure with `STOP: ...`. The exit codes are: **0** every step passed, **3** a person step is needed (the script prints it), **2** wrong arguments or an expired login, **1** a step failed.
-- The steps that need a person are A3 (above), A5 (the database) and A6 (the owner role). The script stops at each of them and tells you what to do.
+- `saved .databricks/andon_settings.json` and two `variable-overrides.json` lines, then `Settings saved. Next: open setup/01_prepare`.
 
 **If not**
 
-- A step fails with exit code 1: fix the error it prints, then run the command again. Do not delete the Lakebase project by hand to get past it.
+- `must be letters, digits and underscores`: fix the value in **Parameters**.
 
-### A5 Create the andon database on production and dev (a person, once per branch)
+The settings are saved in this Git folder and never committed. Every other notebook, and the **Deploy** button, reads them.
+
+Prefer the CLI? `scripts/setup.sh -p <profile> --catalog <catalog>` does steps A3 to A9 from your computer.
+
+### A4 Prepare, then the first Deploy dev (`setup/01_prepare`)
 
 **Do**
 
-1. Find your owner role id. It is the last part of the name of your own user's role:
-
-```bash
-databricks postgres list-roles projects/andon-live/branches/production -p <profile>
-```
-2. Create the database on `production`, with that id in place of `<owner-role-id>`:
-
-```bash
-databricks postgres create-database projects/andon-live/branches/production --database-id andon \
-  --json '{"spec":{"postgres_database":"andon","role":"projects/andon-live/branches/production/roles/<owner-role-id>"}}' \
-  -p <profile>
-```
-3. Do the same for `dev`: use `projects/andon-live/branches/dev` in both places.
-4. Run the setup script again.
+1. Open `setup/01_prepare`, attach **Serverless**, and click **Run all**.
+2. **How to deploy:** open any notebook in this Git folder, click **Deployments** (the rocket icon on the left), pick the **Target**, click **Deploy**, check the list of resources, and click **Deploy** again. The output appears in the **Deployment output** panel at the bottom. Use the **dev** target.
 
 **You should see**
 
-- The script prints `ok: production has the andon database` and `ok: dev has the andon database`.
+- The notebook prints `ok: found it (application id ends ...)` and `ok: source data ready`.
+- The deploy creates the **Lakebase project** (Lakebase makes its first branch, `production`, empty), the **`dev` branch** and its compute, and the dev jobs. It ends with `1 failed`: the dev app. **That is expected**: the app waits for the `andon` database that A5 creates.
 
 **If not**
 
-- The script still stops at step 5: check that you used the id of your own role, not another user's.
+- **Deploy** is greyed out and the panel says `Could not parse command output`: click **Retry** in the **Bundle resources** box.
+- `no value assigned to required variable catalog`: run A3 first.
 
-### A6 Create the owner role and the schema on production (a person, once)
+Prefer the CLI? `databricks bundle deploy -t dev`.
+
+### A5 Build dev, then Deploy dev again (`setup/02_build_dev`)
 
 **Do**
 
-1. In the Lakebase project, open the **SQL editor** on the `production` branch, signed in as the project owner.
-2. Open `migrations/001_init.sql` from the repository, copy it, and run it in the editor.
-3. Run this statement. The setup script prints the deployer's application id in place of `<deployer application id>`:
-
-```sql
-GRANT app_schema_owner TO "<deployer application id>" WITH SET TRUE, INHERIT TRUE;
-```
-4. Run the setup script again with the flag that says the owner role is ready: `scripts/setup.sh -p <profile> --catalog <catalog> --owner-role-ready`.
+1. Open `setup/02_build_dev` and click **Run all**.
+2. **Deploy** the **dev** target again.
 
 **You should see**
 
-- The `GRANT` runs with no error, and the script moves on to the dev app role, the migrations, and the apps.
+- `created the andon database on dev`, `dev has the lookup lists (8 stations, 16 reason codes)`, and `created the andon database on production`. The production database stays empty until the promotion.
+- The deploy ends with `0 failed`: the dev app now exists.
 
-**If not**
+Prefer the CLI? `databricks bundle deploy -t dev` after the notebook.
 
-- The editor shows a **Protected Branch** dialog for `production`. That is expected: click **Run query**.
-- The role picker in the editor can reset to **Select...** when you switch branch. Pick your role again.
-
-### A7 Open both apps once
+### A6 Finish dev and check it (`setup/03_finish_dev`)
 
 **Do**
 
-1. Go to **Apps**. Open `andon-live-dev`, then `andon-live`.
-2. The first time, the browser shows an OAuth consent page. Accept it. Then open the operator page and the board of each app.
+1. Open `setup/03_finish_dev` and click **Run all**. It takes a few minutes: it applies schema `001` on dev, adds the 200 sample stops, and starts the dev app.
+2. Open the link it prints (**Check the dev app now**). The first time, accept the **Authorize** page.
 
 **You should see**
 
-- Both apps show **Running**.
-- The board loads. It shows the **Acknowledge** button only after chapter 04, so do not expect it yet.
+- The operator page with the **DEV** badge, the stations (Body Shop, General Assembly) and the reasons. The footer reads `Lakebase branch dev · Schema 001`.
 
 **If not**
 
-- An app shows **Stopped**: run `databricks bundle run andon_live -t dev -p <profile>` (and `-t prod` for the production app), then check again.
+- The app shows an error about `andon_live`: run the notebook again. The lookup-list grants come after the migration.
 
-### A8 Install the Genie Code skills into your user folder
+This is the point of building on dev first: you check the original app before anything reaches production.
+
+![The dev app, checked before the promotion](images/01_setup/a7_dev_app.png)
+
+### A7 Promote: Deploy prod
 
 **Do**
 
-1. Preview the copy: `scripts/install-skills.sh -p <profile> --dry-run`.
-2. Install them: `scripts/install-skills.sh -p <profile>`. The default is your own user folder. Do not add `--workspace` unless you are a workspace admin and want the copy for everyone.
+1. **Deploy** the **prod** target. ** open any notebook in this Git folder, click **Deployments** (the rocket icon on the left), pick the **Target**, click **Deploy**, check the list of resources, and click **Deploy** again. The output appears in the **Deployment output** panel at the bottom.
 
 **You should see**
 
-- The script lists the two skills, `andon-lakebase-dev` and `andon-live-guardrails`, and copies them under your user folder (`/Users/<you>/.assistant/skills/`).
+- About 13 resources created and `0 failed`: production's compute, the deployer's Postgres role, the daily snapshot, the two synced lookup lists from Unity Catalog, the prod jobs and the prod app.
 
 **If not**
 
-- A copy fails: check the profile name, then run the command again. The gate in step C checks the copies against the repository.
+- The prod app fails with `database ... andon does not exist`: run `setup/02_build_dev` again (it creates the production database), then deploy again.
+
+Prefer the CLI? `databricks bundle deploy -t prod`.
+
+### A8 The one-time production bootstrap (`setup/04_promote_prod`)
+
+After this step only the deployer service principal changes production.
+
+**Do**
+
+1. Open `setup/04_promote_prod` and click **Run all**. It stops with `STOP: read the SQL above` and prints the **owner SQL**: `migrations/001_init.sql`, one line that records 001, and one `GRANT` that lets the deployer run migrations as `app_schema_owner`.
+2. Read it. In **Parameters**, set `confirm_owner_sql` to `yes`, then **Run all** again.
+
+**You should see**
+
+- `ok: 001_init.sql applied on production and the deployer can SET ROLE app_schema_owner`.
+
+This is a checkpoint on purpose: nothing runs on production until you have read the SQL and said yes.
+
+Prefer the CLI? Run the same SQL in the Lakebase **SQL editor** on `production` (see `docs/SETUP.md`, step 7).
+
+### A9 Finish production (`setup/05_finish_prod`)
+
+**Do**
+
+1. Open `setup/05_finish_prod` and click **Run all**. It takes a few minutes.
+2. Open the production app once (**Apps**, `andon-live`) and accept the **Authorize** page.
+
+**You should see**
+
+- Migrations on production run **as the deployer**, the 200 sample stops, both apps' access, the prod app started, the two Genie Code skills installed in your user folder, and finally `ok: Starting state OK`.
+- The prod app shows the **PRODUCTION** chip and `Lakebase branch production · Schema 001`.
+
+**If not**
+
+- A `problem:` line names what is missing: fix that item and run the notebook again. Running it again is safe.
+
+![The prod app after setup](images/01_setup/a10_prod_app.png)
 
 ## Part B: look at the running demo
 
@@ -186,7 +203,7 @@ These four steps are read-only, except step 1.3, which raises one stop on produc
 
 **If not**
 
-- The app is **Stopped**: see A7.
+- The app is **Stopped**: open it and click **Start**, or run `setup/05_finish_prod` again.
 
 ![Production app overview: Running, database andon, branch production](images/01_setup/01.png)
 
@@ -210,17 +227,16 @@ These four steps are read-only, except step 1.3, which raises one stop on produc
 
 **Do**
 
-1. Open the operator page of the production app. Choose **Weld Cell 3**, then **Robot fault / E-stop**, then **RAISE STOP**.
+1. Open the operator page of the production app. Choose **Body Shop Station 3**, then **Robot fault or E-stop**, then **RAISE STOP**.
 
 **You should see**
 
-- The page shows the **PRODUCTION** chip and the message `Stop #<number> raised · it is on the board now.` The number depends on your data (ours was 201), and an **Undo** button is visible for a few seconds.
+- The page shows the **PRODUCTION** chip and the message `Stop #<number> raised · it is on the board now.` It is `#201`: setup added 200 sample stops, and an **Undo** button is visible for a few seconds.
 
 **If not**
 
 - The first time, the app shows an **Authorize as...** page: accept it, then raise the stop again.
 
-![Operator page with Weld Cell 3 selected](images/01_setup/03.png)
 ![The stop is raised on production](images/01_setup/04.png)
 
 ### 1.4 Open the production board
@@ -239,44 +255,18 @@ These four steps are read-only, except step 1.3, which raises one stop on produc
 
 ![Production board with the stop from step 1.3](images/01_setup/05.png)
 
-## Part C: the gate
-
-Chapter 02 starts only when the gate passes. It checks the apps, the branches, the Git folder, the bundle variable overrides, and the Genie Code skills.
-
-### C1 Check the starting state
-
-**Do**
-
-1. Export the two values the check needs, then run it:
-
-```bash
-export BUNDLE_VAR_catalog=<catalog>
-export DATABRICKS_PROFILE=<profile>
-scripts/reset-demo.sh --check
-```
-
-**You should see**
-
-- The last line reads `Starting state OK`.
-
-**If not**
-
-- The check lists what differs. Fix that one item, then run the check again. Common items: the Git folder is not on `main` (step A2), the Git folder is missing (A2), or an app runs code from before the last bundle deploy. For the app, open it and click **Deploy**.
-- The check reports a skill that differs from the repository: run `scripts/install-skills.sh -p <profile>` again (A8).
-
 ## Check yourself
 
-- Both apps show **Running**.
-- The production board shows your stop from 1.3, with **ACKNOWLEDGED 0** and schema `001`.
-- `scripts/reset-demo.sh --check` prints `Starting state OK`.
+- Both apps show **Running**, and each footer names its own branch (`dev`, `production`) with schema `001`.
+- The production board shows your stop from 1.3 as **OPEN**, with **ACKNOWLEDGED 0**.
+- `setup/06_reset_or_remove` with `mode` = `check` prints `Starting state OK` (it changes nothing).
 
 ## What can go wrong
 
-- **The CLI says `Log in first`.** Your login expired. Run `databricks auth login --profile <profile>`.
-- **The setup script stops with exit code 3.** That is a person step. The message says which one. Do it, then run the script again.
-- **The app opens on an OAuth page.** Accept it once. It is not an error.
-- **The board looks like yesterday.** The browser cached the old JavaScript. Press Cmd+Shift+R.
-- **The Git folder check fails.** The folder is not on `main`, or it does not exist yet (A2).
-- **An app says `Stopped`.** Start it with `databricks bundle run andon_live -t dev -p <profile>`, or the production target.
+- **The first Deploy dev ends with `1 failed`.** Expected: the dev app waits for the database (A5).
+- **Deploy is greyed out.** Click **Retry** in the **Bundle resources** box of the Deployments panel.
+- **An app opens on an Authorize page.** Accept it once. It is not an error.
+- **The board looks like yesterday.** The browser cached the old page. Press Cmd+Shift+R.
+- **Starting over in the same workspace.** Run `setup/06_reset_or_remove` with `mode` = `remove`. It purges the Lakebase project, so the name `andon-live` is free again (a deleted project otherwise keeps its name for a while).
 
 Next: [02 Branch the code and the data](02_branch_code_and_data.md).

@@ -13,10 +13,12 @@
 # MAGIC | | **Deploy dev** | Lakebase project, `dev` branch, dev app (the app waits for the database) |
 # MAGIC | 2 | `02_build_dev` | The `andon` database and the lookup lists on dev, and an empty `andon` database on production, ready for the promotion |
 # MAGIC | | **Deploy dev** again | The dev app |
-# MAGIC | 3 | `03_finish_dev` | Schema `001` on dev, the dev app's access, starts the dev app. **You check the dev app** |
+# MAGIC | 3 | `03_finish_dev` | Schema `001` on dev, 200 sample stops, the dev app's access, starts the dev app. **You check the dev app** |
 # MAGIC | | **Deploy prod** (promote) | Production's compute, deployer role, snapshots, synced lookup lists, prod app |
 # MAGIC | 4 | `04_promote_prod` | First-time bootstrap of production: the owner SQL, after you confirm |
-# MAGIC | 5 | `05_finish_prod` | Migrations as the deployer, access, starts the prod app, Genie Code skills, starting-state check |
+# MAGIC | 5 | `05_finish_prod` | Migrations as the deployer, 200 sample stops, access, starts the prod app, Genie Code skills, starting-state check |
+# MAGIC
+# MAGIC Later, to run the demo again or to remove everything: `06_reset_or_remove` (chapter 06).
 # MAGIC
 # MAGIC **Deploy** = **Deployments** (the rocket icon on the left) → **Target** → **Deploy** → check the list → **Deploy**.
 # MAGIC Run each notebook with **Serverless** and **Run all**. Running one again is safe: every step checks first.

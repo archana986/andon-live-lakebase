@@ -1,97 +1,65 @@
-# Chapter 06: Reset and cleanup
+# Chapter 06: Reset or remove
 
-**Goal:** put the demo back to its starting state so you can run it again, and know what the reset touches and what it never touches.
+**Goal:** put the demo back to the end of setup so you can run it again, or remove everything setup made. Both run in the workspace, in one notebook: `setup/06_reset_or_remove`.
 
-**Demo only.** A real project never resets like this. The reset reverts a feature on `main` with a new revert commit. It never rewrites history, never resets `dev` or `production`, and never deletes them.
-
-**Before you start:** the demo has run through chapter 05, or you want to start over.
+**Demo only.** A real project never resets like this. The reset undoes the feature with a revert commit on `main`; it never rewrites history, and never deletes `dev` or `production`.
 
 ### R1 Reset the demo
 
 **Do**
 
-1. Export the catalog and the profile, then preview the reset. The preview changes nothing:
-
-```bash
-export BUNDLE_VAR_catalog=<catalog>
-export DATABRICKS_PROFILE=<profile>
-scripts/reset-demo.sh
-```
-2. Apply it. It takes about five minutes:
-
-```bash
-scripts/reset-demo.sh --yes
-```
-3. Check the result. This is read only:
-
-```bash
-scripts/reset-demo.sh --check
-```
+1. **Code first, on GitHub.** Open the merged `feat-ack` pull request and click **Revert**, then merge the revert pull request. Delete the `feat-ack` branch.
+2. In the Git folder, switch the branch chip to `main` and click **Pull**.
+3. Open `setup/06_reset_or_remove`. In **Parameters** (the `{ }` icon) set `mode` to `reset` and `confirm` to `yes`, then **Run all**. It deletes the feature and recovery branches, undoes `002` on `dev` and `production` (production through the migrate job, as the deployer), and puts the 200 sample stops back.
+4. **Deploy** the **dev** target, then the **prod** target. The apps go back to the code on `main`, and the prod app back to the `production` branch if chapter 05 pointed it at a recovery branch.
+5. Run the notebook again with `mode` = `check`.
 
 **You should see**
 
-- The preview lists what would change. After `--yes`, the check prints `Starting state OK`.
+- Step 3 prints `ok:` lines for the branches it deleted, `002 undone on dev` and `on production`, and the stops, then `Reset done`.
+- Step 5 prints `ok: Starting state OK`.
 
 **If not**
 
-- The check lists what differs: fix that item, then run `scripts/reset-demo.sh --check` again. Chapter 01, gate C1, lists the common items.
+- `mode reset changes things`: set `confirm` to `yes`.
+- The check lists a `problem:` line: fix that item (often a deploy you skipped in step 4), then run the check again.
 
-### R2 Wake the computes before a session (optional)
+Prefer the CLI? `scripts/reset-demo.sh --yes`, then `scripts/reset-demo.sh --check` (it also does the GitHub revert).
+
+### R2 Before you present (optional)
 
 **Do**
 
-1. Run `scripts/warm.sh` before you present or record. Computes suspend when idle, and the first request after that can take a few seconds.
+1. Open both apps a few minutes before you start. The dev compute suspends when idle, and the first request after that takes a few seconds.
 
-**You should see**
+Prefer the CLI? `scripts/warm.sh` wakes both computes.
 
-- The script finishes without an error.
+## What the reset touches, and what it never touches
 
-**If not**
+- **Touches:** the feature and recovery branches it finds (everything except `dev` and `production`), migration `002` on both branches, the sample stops (back to 200, six open).
+- **Never touches:** the `dev` and `production` branches themselves, the git history (no force-push), your settings.
 
-- The first request is still slow: run the script again a minute before you start.
-
-## What the reset touches
-
-- It reverts the feature on `main` with a new revert commit. It does not rewrite history.
-- It deletes the feature branches (`feat-*`), the recovery branches (`recover-*`) and the CI branches (`ci-pr-*`) it created.
-- It points the dev app back at `dev`, and redeploys the apps from the bundle.
-- It writes the catalog into the Git folder's bundle variable overrides, so the UI deploy needs no typing.
-
-## What the reset never touches
-
-- The `production` and `dev` branches. It does not delete or reset them.
-- The git history. It never force-pushes.
-
-The full list of checks and steps is in the docstring of `scripts/reset_demo.py`.
-
-### R3 Clean up when you are done
+### R3 Remove everything
 
 **Do**
 
-1. Delete the feature and recovery branches you created (`feat-*`, `recover-*`, `ci-pr-*`). Never delete `production` or `dev` this way.
-2. If you enabled the pull-request dry run, delete its standalone Lakebase project: `databricks postgres delete-project projects/andon-live-ci -p <profile>`.
-3. Delete the service principals you created once nothing uses them: `databricks service-principals delete <id> -p <profile>`.
-4. Remove the Git folder from the workspace, and the local `.databricks/` folder in your clone (it holds deploy state).
-5. Only if the project is no longer needed: `databricks bundle destroy -t prod -p <profile>`. The production project has a `prevent_destroy` line, so remove that line first. The databases go with the project.
+1. Open `setup/06_reset_or_remove`, set `mode` to `remove` and `confirm` to `yes`, then **Run all**.
+2. If you are done for good, delete the Git folder and the `andon-live-deployer` service principal by hand (**Settings**, **Identity and access**, **Service principals**).
 
 **You should see**
 
-- Lakebase shows only `production` and `dev` once the feature and recovery branches are gone.
+- `ok: deleted ...` for both apps, the jobs, the synced tables, the Lakebase project (**purged**, so you can run setup again with the same name), the `andon_live` and source schemas, the deploy state and your saved settings.
 
 **If not**
 
-- A branch cannot be deleted: check that it is not `production` or `dev`, then try again from the Lakebase branch list.
+- Setup later fails with `A soft-deleted project currently has this resource name`: a project deleted any other way keeps its name for a while. Run `mode` = `remove` again; it purges it.
+
+Prefer the CLI? Delete the apps and jobs, then `databricks postgres delete-project projects/andon-live --purge` after unprotecting `production`.
 
 ## Check yourself
 
-- `scripts/reset-demo.sh --check` prints `Starting state OK` after a reset.
-- The Lakebase branches are `production` and `dev`, plus any branches you deliberately kept.
-- The dev app is bound to `dev`.
-
-## What can go wrong
-
-- **The reset reports a problem it cannot fix.** Read the `STOP` line. The reset stops at the first problem and tells you what to do by hand.
-- **The reset is slow.** It takes about five minutes because it redeploys the apps.
-- **You want to keep a feature branch.** Do not run the reset. Delete only the branches you no longer need, by hand.
+- `setup/06_reset_or_remove` with `mode` = `check` prints `Starting state OK` after a reset.
+- Lakebase shows only `production` and `dev`.
+- Both app footers read schema `001`.
 
 This was the last chapter. Start again at [00 Overview](00_overview.md) to run the tutorial as a new user.

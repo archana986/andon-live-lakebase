@@ -30,7 +30,7 @@ You have this repository and nothing else. You do not need a walkthrough from an
 
 Commands use placeholders, never real values:
 
-- `<profile>`: your Databricks CLI profile (the one you sign in with).
+- `<profile>`: your Databricks CLI profile, only for the optional "Prefer the CLI?" lines.
 - `<catalog>`: a Unity Catalog catalog you can create schemas in.
 - `<you>`: your user name in the workspace, as it appears in the path `/Workspace/Users/<you>/`.
 
@@ -38,7 +38,7 @@ Run every command from the root of the repository (the folder that contains `dat
 
 ## Before you start
 
-- Databricks CLI 1.17.0 or later (`databricks --version`).
+- Optional, for the "Prefer the CLI?" lines: Databricks CLI 1.17.0 or later.
 - A workspace with Lakebase (Autoscaling) enabled, and permission to create a Lakebase project.
 - A Unity Catalog catalog you can create schemas in.
 - Permission to create service principals in the workspace.
@@ -51,7 +51,7 @@ Nothing in this tutorial changes real data. All data is synthetic. The source ta
 
 You will meet these identities. Knowing which one does what makes the errors make sense.
 
-- **You.** Your Databricks user. You click in the UI, and you run the CLI with your profile.
+- **You.** Your Databricks user. You click in the UI and run the setup notebooks.
 - **The deployer service principal, `andon-live-deployer`.** It runs the production migration. You create it once and give yourself the **Use** permission on it.
 - **The app service principals.** Each app and each job has its own. The bundle creates them. The dev app's role has **zero grants on production**, so the dev app cannot write to production.
 - **The CI service principal.** Only for the pull-request dry run. It is optional. Chapter 03 mentions it.
@@ -60,11 +60,11 @@ You will meet these identities. Knowing which one does what makes the errors mak
 
 | Chapter | What you do |
 |---|---|
-| [01 Setup](01_setup.md) | Deploy the bundle, do the person steps, and look at the running demo. It ends with a gate: `Starting state OK`. |
+| [01 Setup](01_setup.md) | Build the infrastructure and the original app on dev, check it, promote to prod, all from the setup notebooks. It ends with `Starting state OK`. |
 | [02 Branch the code and the data](02_branch_code_and_data.md) | One name, two branches: `feat-ack` in Git and in Lakebase, and proof that it is isolated. |
 | [03 The agent builds the feature](03_agent_builds_the_feature.md) | Genie Code writes the migration and the app change. Two checkpoints stop it before anything is applied. |
 | [04 Review and promote](04_review_and_promote.md) | Schema diff, pull request, merge, then dev, then production as a service principal. |
 | [05 Recover point in time](05_recover_point_in_time.md) | Break dev on purpose, recover it into a new branch, and point the app at it. |
-| [06 Reset and cleanup](06_reset_and_cleanup.md) | Put the demo back to its starting state, and clean up what you created. |
+| [06 Reset or remove](06_reset_and_cleanup.md) | Put the demo back to its starting state, and clean up what you created. |
 
 To run it in Databricks, import the notebook of the same name from `tutorial/databricks/`.

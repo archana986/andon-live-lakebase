@@ -531,10 +531,11 @@ def test_setup_dry_run_lists_the_steps_in_order_and_changes_nothing():
     r_ = _setup(["-p", "p", "--catalog", "c", "--dry-run"])
     assert r_.returncode == 0, r_.stderr
     lines = [l for l in r_.stdout.splitlines() if l.startswith("[dry-run]")]
-    assert len(lines) == 13
-    assert "source data" in lines[2] and "bundle deploy -t prod" in lines[3]
-    assert "database andon" in lines[4] and "owner role" in lines[5]
-    assert "bundle deploy -t prod again" in lines[6] and "bundle deploy -t dev" in lines[7]
+    assert len(lines) == 11
+    assert "source data" in lines[2] and "bundle deploy -t dev" in lines[3]
+    assert "build dev" in lines[4] and "bundle deploy -t dev again" in lines[5]
+    assert "finish dev" in lines[6] and "bundle deploy -t prod" in lines[7]
+    assert "owner role" in lines[8] and "finish prod" in lines[9]
     assert r_.stdout.strip().endswith("Nothing was changed.")
 
 
@@ -575,55 +576,21 @@ def test_setup_stops_with_a_click_path_when_the_deployer_does_not_exist(tmp_path
     assert "Use permission" in r_.stderr
 
 
-def test_setup_owner_role_step_prints_the_grant_and_waits_for_a_person(tmp_path):
-    # Only the human-owned step is checked here: the script must stop before any prod deploy without the flag.
-    shim = tmp_path / "databricks"
-    shim.write_text(
-        "#!/usr/bin/env bash\n"
-        'if [ \"$1\" = \"current-user\" ]; then echo \'{\"userName\": \"someone@example.com\"}\'; exit 0; fi\n'
-        'if [ \"$1\" = \"service-principals\" ]; then echo \'[{\"displayName\": \"andon-live-deployer\", \"applicationId\": \"00000000-0000-0000-0000-0000000000dd\"}]\'; exit 0; fi\n'
-        'if [ \"$1\" = \"workspace\" ]; then exit 0; fi\n'
-        'if [ \"$1\" = \"jobs\" ]; then echo \'{\"state\": {\"result_state\": \"SUCCESS\"}}\'; exit 0; fi\n'
-        'if [ \"$1\" = \"bundle\" ]; then exit 0; fi\n'
-        'if [ \"$1\" = \"postgres\" ]; then echo \'{\"databases\": [{\"name\": \"projects/andon-live/branches/production/databases/andon\"}]}\'; exit 0; fi\n'
-        "exit 0\n"
-    )
-    shim.chmod(shim.stat().st_mode | stat.S_IEXEC)
-    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}")
-    r_ = _setup(["-p", "p", "--catalog", "c"], env)
-    assert r_.returncode == 3
-    assert 'GRANT app_schema_owner TO "00000000-0000-0000-0000-0000000000dd" WITH SET TRUE, INHERIT TRUE;' in r_.stderr
-    assert "--owner-role-ready" in r_.stderr
-
-
-def test_setup_stops_with_the_create_database_command_when_andon_is_missing(tmp_path):
-    shim = tmp_path / "databricks"
-    shim.write_text(
-        "#!/usr/bin/env bash\n"
-        'if [ \"$1\" = \"current-user\" ]; then echo \'{\"userName\": \"someone@example.com\"}\'; exit 0; fi\n'
-        'if [ \"$1\" = \"service-principals\" ]; then echo \'[{\"displayName\": \"andon-live-deployer\", \"applicationId\": \"00000000-0000-0000-0000-0000000000dd\"}]\'; exit 0; fi\n'
-        'if [ \"$1\" = \"workspace\" ]; then exit 0; fi\n'
-        'if [ \"$1\" = \"jobs\" ]; then echo \'{\"state\": {\"result_state\": \"SUCCESS\"}}\'; exit 0; fi\n'
-        'if [ \"$1\" = \"bundle\" ]; then exit 0; fi\n'
-        'if [ \"$1\" = \"postgres\" ]; then echo \'{\"databases\": []}\'; exit 0; fi\n'
-        "exit 0\n"
-    )
-    shim.chmod(shim.stat().st_mode | stat.S_IEXEC)
-    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}")
-    r_ = _setup(["-p", "p", "--catalog", "c"], env)
-    assert r_.returncode == 3
-    assert "create-database projects/andon-live/branches/production --database-id andon" in r_.stderr
-    assert "--owner-role-ready" not in r_.stderr  # the owner step is not reached
-
-
-def test_setup_script_finishes_production_before_it_deploys_dev():
-    # dev is a copy of production taken when it is created, so production must be complete first.
+def test_setup_owner_role_step_waits_for_a_person():
+    # The owner SQL on production runs only with --owner-role-ready; without it the script shows the SQL and stops (3).
     text = SETUP.read_text()
-    order = [text.index(s) for s in ('step "3 source data', 'step "4 bundle deploy -t prod', 'step "5 database andon',
-                                     'step "6 owner role', 'step "7 bundle deploy -t prod again',
-                                     'step "8 bundle deploy -t dev')]
-    assert order == sorted(order)
-    assert "--owner-role-ready" in text and "reset_demo.py --check" in text
+    block = text[text.index('step "9 owner role'):text.index('step "10 finish prod')]
+    assert 'if [ "$OWNER_READY" -ne 1 ]' in block and "setup_step owner-sql-show" in block and "exit 3" in block
+    assert "run_step owner-sql" in block
+
+
+def test_setup_step_cli_lists_the_steps():
+    import subprocess
+    import sys
+    r_ = subprocess.run([sys.executable, str(ROOT / "scripts" / "setup_step.py"), "--help"], capture_output=True, text=True)
+    assert r_.returncode == 0
+    for name in ("build-dev", "finish-dev", "owner-sql-show", "owner-sql", "finish-prod", "check"):
+        assert name in r_.stdout
 
 
 # ---- docs: the limits and the branch rules are written down -----------------------

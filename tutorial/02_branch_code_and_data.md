@@ -49,7 +49,9 @@ The steps are 2.1 to 2.5, then 2.7 and 2.8. Step 2.6 (starting Genie Code) is th
 **Do**
 
 1. Stay in the Git dialog. The branch chip reads `feat-ack`, and the commit is the same as `main`.
-2. From the terminal in the repository, run the read-only check: `scripts/reset_demo.py --check-branch feat-ack --profile <profile>`.
+2. Check the commit id next to the branch chip: it is the same as on `main` (switch the chip to `main` and back to compare).
+
+Prefer the CLI? The read-only check `scripts/reset_demo.py --check-branch feat-ack --profile <profile>` prints `OK`.
 
 **You should see**
 
@@ -153,7 +155,6 @@ FROM andon.line_stops;
 ## Check yourself
 
 - The Git dialog shows `feat-ack` at the same commit as `main`, with no changed files.
-- `scripts/reset_demo.py --check-branch feat-ack --profile <profile>` prints `OK`.
 - The Lakebase overview of `feat-ack` shows parent `dev`, with an expiry date.
 - On `feat-ack` the stop count equals the count on `dev`, and the dev app can write there.
 - On `production` the dev app cannot write.

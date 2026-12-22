@@ -1,5 +1,7 @@
 # Setup
 
+**Most people should use the workspace route:** the setup notebooks in `setup/`, as tutorial chapter 01 shows. This file is the CLI reference for the same steps, in the same order: build the original app on dev first, check it, then promote to prod.
+
 This is the one ordered path from an empty Databricks workspace to a running Andon Live. Follow it top to bottom. Every command takes your CLI profile with `-p <profile>` and your catalog with `--catalog <catalog>`. The workspace host is never stored in this repo. After setup, the one-change exercise (a `feat-ack` branch, one migration, a pull request, and the CI dry run) is in the README.
 
 `scripts/setup.sh` runs the automated steps in order and stops at the first failure. Steps that need a person print the exact click path or SQL and stop. Running the script again is safe.
@@ -58,38 +60,18 @@ The script prints each step's name and result. Its steps are:
 | 1 | Check the login | script |
 | 2 | Find the deployer service principal `andon-live-deployer` | script (a person creates it, see below) |
 | 3 | Create the synthetic source data in `<catalog>.andon_demo` | script |
-| 4 | `bundle deploy -t prod`: the Lakebase project, the `production` and `dev` branches, the prod app, the synced tables, the jobs | script |
-| 5 | Create the `andon` database on `production` and `dev` if it is missing | script checks, a person creates it |
-| 6 | `bundle deploy -t dev`: the dev app and the dev jobs | script |
-| 7 | Create the owner role and the schema on production | a person, in the SQL editor |
-| 8 | Give the dev app role on production zero grants | script |
-| 9 | Run the migrate job on `dev` and on `production` | script |
-| 10 | Let the app roles read the synced tables | script (needs `databricks_superuser`) |
-| 11 | Start both apps | script |
-| 12 | Check the starting state | script |
+| 4 | `bundle deploy -t dev`: the Lakebase project, the `dev` branch, the dev jobs (the dev app waits for step 5) | script |
+| 5 | Build dev: the `andon` database and the lookup lists on dev, an empty `andon` database on production | script |
+| 6 | `bundle deploy -t dev` again: the dev app | script |
+| 7 | Finish dev: schema 001 and the sample stops on dev, the dev app's access, start it. Check the dev app | script, then you |
+| 8 | `bundle deploy -t prod`: the promotion (production's compute, deployer role, snapshots, synced tables, prod app) | script |
+| 9 | The owner SQL on production (once) | the script shows it and stops; you run it again with `--owner-role-ready` |
+| 10 | Finish prod: migrations as the deployer, sample stops, access, start the prod app, the Genie Code skills | script |
+| 11 | Check the starting state | script |
 
-### The steps a person does
+**Step 5, the `andon` database.** The bundle cannot create it, so the script does (as you, the project owner) with the resource id `andon` the apps bind to. Create it before the promotion deploy: otherwise the synced tables make one under a random id.
 
-**Step 2, the deployer service principal (once).** Create it with no secret, then give yourself the Use permission on it:
-
-```
-databricks service-principals create --display-name andon-live-deployer -p <profile>
-```
-
-Then go to **Settings**, **Identity and access**, **Service principals**, `andon-live-deployer`, **Permissions**, and give yourself **Use**. Being a workspace admin is not enough. Run the script again.
-
-**Step 5, the `andon` database (once per branch).** The bundle cannot create it yet. Find your owner role id, then create the database on each branch the script names:
-
-```
-databricks postgres list-roles projects/andon-live/branches/production -p <profile>
-databricks postgres create-database projects/andon-live/branches/production --database-id andon \
-  --json '{"spec":{"postgres_database":"andon","role":"projects/andon-live/branches/production/roles/<owner-role-id>"}}' \
-  -p <profile>
-```
-
-Do the same for `dev`. Use the id of the role for your own user, the last part of its name.
-
-**Step 7, the owner role and schema (once).** In the Lakebase SQL editor, on the `production` branch, as the project owner, run `migrations/001_init.sql`. Then run these statements in the same session. The first records 001 so the migrate job doesn't apply it again; the last lets the deployer run migrations as the owner role:
+**Step 9, the owner role and schema (once).** The script prints this SQL and stops; run it again with `--owner-role-ready` to apply it. By hand instead: in the Lakebase SQL editor, on the `production` branch, as the project owner, run `migrations/001_init.sql`. Then run these statements in the same session. The first records 001 so the migrate job doesn't apply it again; the last lets the deployer run migrations as the owner role:
 
 ```
 INSERT INTO andon.schema_migrations (version) VALUES ('001_init') ON CONFLICT DO NOTHING;
@@ -107,7 +89,7 @@ scripts/setup.sh -p <profile> --catalog <catalog> --owner-role-ready
 
 Step 10 needs a member of `databricks_superuser`. If it fails, run `python scripts/bootstrap/grant_synced_reads.py dev --profile <profile>` (and `production`) by hand to see the error.
 
-**Step 12, the Git folder check.** The final check needs the Git folder from step 2 on `main`. If it reports a missing Git folder, create it and run the script again.
+**Step 11, the check.** Both branches at schema 001 with the 200 sample stops, both apps running, the skills installed.
 
 ### Exit codes
 

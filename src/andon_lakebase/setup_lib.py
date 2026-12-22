@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Iterable, List, Optional
 
-from . import lakebase_conn, migrate_lib, synth_data
+from . import lakebase_conn, migrate_lib, reset_lib, synth_data
 
 PROJECT_ID = "andon-live"
 DEPLOYER_NAME = "andon-live-deployer"
@@ -208,15 +208,34 @@ def job_id(w, name: str) -> int:
     return ids[0]
 
 
-def run_migrate(w, br: str) -> str:
-    params = {"branch": br}
+def run_migrate(w, br: str, mode: str = "apply") -> str:
+    """Run the deployed migrate job on one branch. mode=reset undoes 002 (demo reset only)."""
+    params = {"branch": br, "mode": mode}
     if br == "production":
         params["confirm_prod"] = "yes"
     run = w.jobs.run_now(job_id=job_id(w, MIGRATE_JOBS[br]), job_parameters=params).result()
     state = run.state.result_state.value if run.state and run.state.result_state else "UNKNOWN"
     if state != "SUCCESS":
-        raise SetupStop(f"{MIGRATE_JOBS[br]} ended with {state}. Open the run: {run.run_page_url}")
-    return f"migrations applied on {br} ({MIGRATE_JOBS[br]})"
+        raise SetupStop(f"{MIGRATE_JOBS[br]} ({mode}) ended with {state}. Open the run: {run.run_page_url}")
+    return f"{'migrations applied' if mode == 'apply' else '002 undone'} on {br} ({MIGRATE_JOBS[br]})"
+
+
+def run_seed(w, br: str, catalog: str, source_schema: str = "andon_demo") -> str:
+    """CLI route: the 200 sample stops through the deployed seed notebook (the notebooks call it directly)."""
+    from databricks.sdk.service.jobs import NotebookTask, SubmitTask
+
+    me = w.current_user.me().user_name
+    target = "prod" if br == "production" else "dev"
+    params = {"branch": br, "catalog": catalog, "source_schema": source_schema}
+    if br == "production":
+        params["confirm_prod"] = "yes"
+    path = f"/Workspace/Users/{me}/.bundle/andon-live/{target}/files/notebooks/seed"
+    run = w.jobs.submit(run_name=f"andon-live setup: seed {br}",
+                        tasks=[SubmitTask(task_key="seed", notebook_task=NotebookTask(notebook_path=path, base_parameters=params))]).result()
+    state = run.state.result_state.value if run.state and run.state.result_state else "UNKNOWN"
+    if state != "SUCCESS":
+        raise SetupStop(f"the seed run on {br} ended with {state}: {run.run_page_url}")
+    return f"{br} has the sample stops"
 
 
 def grant_synced_reads(w, br: str) -> str:
@@ -260,7 +279,24 @@ def install_skills(repo_root: Path, user: str, workspace_wide: bool = False) -> 
     return done
 
 
-def starting_state(w, repo_root: Path) -> List[str]:
+def install_skills_remote(w, repo_root: Path, user: str) -> List[str]:
+    """CLI route: copy the skills into the workspace with the API (the notebooks write the files directly)."""
+    import base64
+
+    from databricks.sdk.service.workspace import ImportFormat
+
+    done = []
+    for s in SKILLS:
+        dst = f"/Workspace/Users/{user}/.assistant/skills/{s}"
+        w.workspace.mkdirs(dst)
+        content = (Path(repo_root) / "skills" / s / "SKILL.md").read_bytes()
+        w.workspace.import_(f"{dst}/SKILL.md", content=base64.b64encode(content).decode(), format=ImportFormat.RAW,
+                            overwrite=True)
+        done.append(f"{dst}/SKILL.md")
+    return done
+
+
+def starting_state(w, repo_root: Path, skills_remote: bool = False) -> List[str]:
     """Problems with the starting state (empty list = OK). The workspace version of `reset_demo.py --check`
     for a first setup: branches, databases, schema at 001 on both, both apps running, skills installed."""
     problems = []
@@ -283,6 +319,12 @@ def starting_state(w, repo_root: Path) -> List[str]:
             problems.append(f"{br}: cannot read andon.schema_migrations ({type(e).__name__})")
         finally:
             conn.close()
+        try:
+            conn2 = lakebase_conn.connect(w, ep)
+            problems += [f"{br}: {p}" for p in reset_lib.stop_problems(reset_lib.stop_state(conn2))]
+            conn2.close()
+        except Exception as e:  # noqa: BLE001
+            problems.append(f"{br}: cannot read andon.line_stops ({type(e).__name__})")
         if versions and [v.split("_")[0] for v in versions] != ["001"]:
             problems.append(f"{br}: expected only migration 001, found {versions}")
         elif not versions:
@@ -294,11 +336,21 @@ def starting_state(w, repo_root: Path) -> List[str]:
             problems.append(f"app {name} is {state}, not RUNNING")
     me = w.current_user.me().user_name
     for s in SKILLS:
-        installed = Path(f"/Workspace/Users/{me}/.assistant/skills/{s}/SKILL.md")
-        src = Path(repo_root) / "skills" / s / "SKILL.md"
-        if not installed.exists():
+        src = (Path(repo_root) / "skills" / s / "SKILL.md").read_bytes()
+        path = f"/Workspace/Users/{me}/.assistant/skills/{s}/SKILL.md"
+        try:
+            if skills_remote:
+                import base64
+
+                from databricks.sdk.service.workspace import ExportFormat
+
+                got = base64.b64decode(w.workspace.export(path, format=ExportFormat.SOURCE).content or "")
+            else:
+                got = Path(path).read_bytes()
+        except Exception:  # noqa: BLE001
             problems.append(f"skill {s} is not installed")
-        elif installed.read_bytes() != src.read_bytes():
+            continue
+        if got != src:
             problems.append(f"skill {s} differs from the repo copy")
     return problems
 
@@ -313,3 +365,92 @@ def _wait(op, timeout_s: int = 600):
     while time.time() < deadline and getattr(op, "done", True) is False:
         time.sleep(5)
     return op
+
+
+# ---------- chapter 06: reset or remove ----------
+
+KEEP_BRANCHES = ("production", "dev")
+
+
+def extra_branches(w) -> List[str]:
+    """Branches the demo made (feat-*, recover-*, fb-*, try-*): everything except dev and production."""
+    return sorted(b.name.rsplit("/", 1)[-1] for b in w.postgres.list_branches(parent=f"projects/{PROJECT_ID}")
+                  if b.name.rsplit("/", 1)[-1] not in KEEP_BRANCHES)
+
+
+def delete_extra_branches(w) -> List[str]:
+    done = []
+    for name in extra_branches(w):
+        _wait(w.postgres.delete_branch(name=branch(name)))
+        done.append(name)
+    return done
+
+
+def has_002(w, br: str) -> bool:
+    ep = lakebase_conn.primary_endpoint(w, PROJECT_ID, br)
+    conn = lakebase_conn.connect(w, ep)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM andon.schema_migrations WHERE version LIKE '002%%'")
+            return cur.fetchone()[0] > 0
+    finally:
+        conn.close()
+
+
+def restore_stops(w, br: str) -> str:
+    ep = lakebase_conn.primary_endpoint(w, PROJECT_ID, br)
+    conn = lakebase_conn.connect(w, ep)
+    try:
+        changed = reset_lib.restore_stops(conn, log=lambda *_: None)
+        reset_lib.refresh_times(conn, log=lambda *_: None)
+    finally:
+        conn.close()
+    return f"{br}: the 200 sample stops are back (deleted {changed['deleted']}, reopened {changed['reopened']})"
+
+
+def remove_everything(w, catalog: str, source_schema: str, user: str, repo_root: Path) -> List[str]:
+    """Delete what setup made: apps, jobs, synced tables, the Lakebase project, the two schemas, the bundle state,
+    the saved settings. Keeps the Git folder, its Git credential and the deployer service principal."""
+    done = []
+    for name in APPS.values():
+        try:
+            w.apps.delete(name)
+            done.append(f"app {name}")
+        except Exception:  # noqa: BLE001
+            pass
+    for j in w.jobs.list():
+        if j.settings and (j.settings.name or "").startswith("andon-live"):
+            w.jobs.delete(j.job_id)
+            done.append(f"job {j.settings.name}")
+    for t in ("dim_station_synced", "dim_reason_code_synced"):
+        try:
+            _wait(w.postgres.delete_synced_table(name=f"synced_tables/{catalog}.andon_live.{t}"))
+            done.append(f"synced table {t}")
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        from databricks.sdk.common.types.fieldmask import FieldMask
+        from databricks.sdk.service.postgres import Branch, BranchSpec
+
+        _wait(w.postgres.update_branch(name=branch("production"), branch=Branch(spec=BranchSpec(is_protected=False)),
+                                       update_mask=FieldMask(field_mask=["spec.is_protected"])))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        _wait(w.postgres.delete_project(name=f"projects/{PROJECT_ID}", purge=True))
+        done.append(f"Lakebase project {PROJECT_ID} (purged, so the name is free again)")
+    except Exception as e:  # noqa: BLE001
+        done.append(f"Lakebase project {PROJECT_ID}: not deleted ({type(e).__name__})")
+    for sch in ("andon_live", source_schema):
+        try:
+            w.schemas.delete(f"{catalog}.{sch}", force=True)
+            done.append(f"schema {catalog}.{sch}")
+        except Exception:  # noqa: BLE001
+            pass
+    for path in (f"/Workspace/Users/{user}/.bundle/andon-live", str(Path(repo_root) / ".databricks")):
+        try:
+            w.workspace.delete(path, recursive=True)
+            done.append(f"folder {path}")
+        except Exception:  # noqa: BLE001
+            pass
+    return done

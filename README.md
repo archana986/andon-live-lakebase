@@ -14,14 +14,32 @@ The repo shows one full change loop on a real feature, "a stop must be acknowled
 
 ## Prerequisites
 
-- Databricks CLI 1.17.0 or later, and a workspace with Lakebase (Autoscaling).
-- Permission to create a Lakebase project, service principals and a Git folder.
-- Python 3 with `venv`, and `git`.
-- Your CLI profile. Pass it on every command with `-p <profile>`. The workspace host is never stored in this repo.
+- A Databricks workspace with Lakebase (Autoscaling), Databricks Apps and serverless notebooks.
+- Permission to create a Lakebase project, a service principal and a Git folder.
+- A GitHub repository with this code (your fork or copy).
+
+Everything runs **in the workspace**. You need no laptop and no CLI; each tutorial step has a short "Prefer the CLI?" line.
 
 ## Run it yourself
 
-The step-by-step tutorial is in `tutorial/`. Follow the chapters in order. Each one ends with a check:
+1. **Git folder:** Workspace → your home folder → **Create** → **Git folder**, paste your repository URL ([chapter 01, A1](tutorial/01_setup.md)).
+2. **Deployer service principal:** Settings → Identity and access → Service principals → `andon-live-deployer`, and give yourself **Use** (A2).
+3. **Setup notebooks** in `setup/`, in order. Setup builds the original app **on dev first**, you check it, then you **promote to prod**:
+
+| Notebook / action | What it does |
+|---|---|
+| `00_settings` | Your settings, once: catalog (your workspace default) and source schema |
+| `01_prepare` + **Deploy dev** | Source data; the Lakebase project and the `dev` branch |
+| `02_build_dev` + **Deploy dev** | Database and lookup lists on dev; the dev app |
+| `03_finish_dev` | Schema 001 and 200 sample stops on dev; **you check the dev app** |
+| **Deploy prod** | The promotion |
+| `04_promote_prod` | One-time production bootstrap, after you confirm the SQL |
+| `05_finish_prod` | Production finished; `Starting state OK` |
+| `06_reset_or_remove` | Later: check, reset the demo, or remove everything |
+
+**Deploy** = Deployments (rocket icon) → Target → Deploy. The first Deploy dev ends with the dev app failed: expected, it waits for the database the next notebook creates.
+
+Then follow the tutorial chapters in order. Each one ends with a check:
 
 - [00 Overview](tutorial/00_overview.md)
 - [01 Setup](tutorial/01_setup.md)
@@ -29,29 +47,13 @@ The step-by-step tutorial is in `tutorial/`. Follow the chapters in order. Each 
 - [03 The agent builds the feature](tutorial/03_agent_builds_the_feature.md)
 - [04 Review and promote](tutorial/04_review_and_promote.md)
 - [05 Recover point in time](tutorial/05_recover_point_in_time.md)
-- [06 Reset and cleanup](tutorial/06_reset_and_cleanup.md)
+- [06 Reset or remove](tutorial/06_reset_and_cleanup.md)
 
-To run it in Databricks, import the notebook of the same name from `tutorial/databricks/`.
+To run it in Databricks, import the notebook of the same name from `tutorial/databricks/`. The slides are in [docs/deck.pdf](docs/deck.pdf).
 
-The slides are in [docs/deck.pdf](docs/deck.pdf).
+**Prefer the CLI?** From a clone: `databricks auth login --profile <profile>`, then `scripts/setup.sh -p <profile> --catalog <catalog>` runs the same steps (it stops at each person step and tells you what to do). Notes: [`docs/SETUP.md`](docs/SETUP.md).
 
-Two values, and nothing else is yours to invent. `<profile>` is the Databricks CLI profile you sign in with. `<catalog>` is a Unity Catalog catalog you can create schemas in. Project and app names stay `andon-live`.
-
-```bash
-git clone https://github.com/<you>/andon-live-lakebase.git
-cd andon-live-lakebase
-databricks auth login --profile <profile>
-
-python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python -m pytest tests -q --ignore=tests/integration
-
-scripts/setup.sh -p <profile> --catalog <catalog> --dry-run
-scripts/setup.sh -p <profile> --catalog <catalog>
-```
-
-Deploying from the workspace UI instead of the CLI? Set `catalog` once under **Configure variable overrides** in the Deploy dialog. See [Ship a change](docs/SETUP.md#5-ship-a-change).
-
-The script stops at the first failure and tells you what to do. A service principal, the database, and the owner role are person steps: the script prints the exact command and stops. Run it again after each one. The full notes are in [`docs/SETUP.md`](docs/SETUP.md).
+**Contributing:** `python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/python -m pytest tests -q --ignore=tests/integration`.
 
 Branch limits: [500 branches, 20 computes, 1 protected branch, restore window 2 to 30 days](docs/SETUP.md#7-branch-limits).
 

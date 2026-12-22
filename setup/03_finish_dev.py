@@ -2,7 +2,7 @@
 # MAGIC %md
 # MAGIC # Andon Live setup 3: finish dev and check it
 # MAGIC
-# MAGIC Applies `migrations/001_init.sql` to `dev` with the dev migrate job, lets the dev app read the lookup lists, and starts the dev app. Then **open the dev app** (the link it prints) and check that the board loads.
+# MAGIC Applies `migrations/001_init.sql` to `dev` with the dev migrate job, adds the 200 sample line stops (six open), lets the dev app read the lookup lists, and starts the dev app. Then **open the dev app** (the link it prints) and check that the board loads.
 # MAGIC
 # MAGIC **Next: promote.** **Deploy prod**. It should end with `0 failed`.
 
@@ -65,6 +65,10 @@ print(f"catalog {CATALOG}, source schema {SOURCE_SCHEMA}")
 
 step("6 schema 001 on dev (andon-live-migrate-dev)")
 ok(setup_lib.run_migrate(w, "dev"))
+
+step("6b 200 sample stops on dev (notebooks/seed)")
+dbutils.notebook.run("../notebooks/seed", 1800, {"branch": "dev", "catalog": CATALOG, "source_schema": SOURCE_SCHEMA})
+ok("dev has the sample stops (the seed only fills an empty table)")
 
 step("7 the dev app can read the lookup lists")
 ok(setup_lib.grant_synced_reads(w, "dev"))

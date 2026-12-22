@@ -2,7 +2,7 @@
 # MAGIC %md
 # MAGIC # Andon Live setup 5: finish prod and check the starting state
 # MAGIC
-# MAGIC Runs the migrations on production as the deployer, gives both apps their access, starts the prod app, installs the Genie Code skills in your user folder and checks the starting state.
+# MAGIC Runs the migrations on production as the deployer, adds the same 200 sample stops, gives both apps their access, starts the prod app, installs the Genie Code skills in your user folder and checks the starting state.
 # MAGIC
 # MAGIC **Next:** open both apps once (Apps → `andon-live-dev`, then `andon-live`) and accept the consent page. Then chapter 01, part B.
 
@@ -68,6 +68,11 @@ ok(setup_lib.ensure_dev_app_role(w))
 
 step("13 migrations on production, as the deployer (andon-live-migrate)")
 ok(setup_lib.run_migrate(w, "production"))
+
+step("13b 200 sample stops on production (notebooks/seed, as you, once)")
+dbutils.notebook.run("../notebooks/seed", 1800,
+                     {"branch": "production", "confirm_prod": "yes", "catalog": CATALOG, "source_schema": SOURCE_SCHEMA})
+ok("production has the sample stops")
 
 step("14 the prod app can read the synced lookup lists")
 ok(setup_lib.grant_synced_reads(w, "production"))

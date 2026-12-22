@@ -7,11 +7,11 @@
 #   scripts/setup.sh -p <profile> --catalog <catalog> --owner-role-ready
 #                                                                      after the owner-role SQL has run (step 6)
 #
-# Why this order (it differs from a flat list, on purpose):
-#   * The prod bundle needs the deployer service principal, so it comes after the SP check.
-#   * The synced tables read <catalog>.andon_demo, so the source data is created BEFORE the prod deploy.
-#     The source-data job only exists after a deploy, so the notebook is imported and run as a one-time job.
-#   * The dev bundle needs the prod project and its dev branch, so it comes after the prod deploy.
+# The order is the tutorial's (chapter 01): build the original app on dev first, check it, then promote to prod.
+#   * The source data (<catalog>.andon_demo) comes first: the prod synced tables read it.
+#   * deploy -t dev creates the Lakebase project and dev; the dev app waits for the database (step 5).
+#   * deploy -t prod is the promotion; the owner SQL (step 9) is the one-time production bootstrap.
+# The workspace route is the same steps in setup/00_settings ... setup/05_finish_prod.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -49,16 +49,14 @@ if [ "$DRY_RUN" -eq 1 ]; then
 [dry-run] 1 auth check                 databricks current-user me -p $PROFILE
 [dry-run] 2 deployer service principal lookup (andon-live-deployer; a person creates it first)
 [dry-run] 3 source data (andon_demo in $CATALOG): import notebooks/00_create_source_data.ipynb, run once
-[dry-run] 4 bundle deploy -t prod      (project, production branch, jobs; the synced tables and prod app wait for step 5)
-[dry-run] 5 database andon on production (checked; a person creates it once if missing)
-[dry-run] 6 owner role (SQL, a person): migrations/001_init.sql on production, record 001, then GRANT app_schema_owner to the deployer
-[dry-run] 7 bundle deploy -t prod again (synced tables, prod app): production is complete
-[dry-run] 8 bundle deploy -t dev       (dev branch = a copy of the finished production, dev app, dev jobs)
-[dry-run] 9 dev app role on production with zero grants (scripts/bootstrap/create_dev_app_role_on_production.sh)
-[dry-run] 10 migrate jobs: prod (as the deployer, confirm_prod=yes) and dev
-[dry-run] 11 synced-table read grants (scripts/bootstrap/grant_synced_reads.py, needs databricks_superuser)
-[dry-run] 12 start the apps: bundle run andon_live -t dev, then -t prod
-[dry-run] 13 scripts/reset_demo.py --check (needs the Git folder on main, a person creates it first)
+[dry-run] 4 bundle deploy -t dev        (Lakebase project, dev branch, dev jobs; the dev app waits for step 5)
+[dry-run] 5 build dev                   (andon database + lookup lists on dev, empty andon database on production)
+[dry-run] 6 bundle deploy -t dev again  (the dev app)
+[dry-run] 7 finish dev                  (schema 001 + sample stops on dev, the dev app's access, start it; check it)
+[dry-run] 8 bundle deploy -t prod       (the promotion)
+[dry-run] 9 owner role (once, a person confirms): 001 on production, record it, GRANT app_schema_owner to the deployer
+[dry-run] 10 finish prod                (migrations as the deployer, sample stops, access, start the prod app, skills)
+[dry-run] 11 check the starting state
 Nothing was changed.
 EOF
   exit 0
@@ -102,81 +100,39 @@ STATE="$(echo "$RESULT" | json "print((d.get('state') or {}).get('result_state',
 [ "$STATE" = "SUCCESS" ] || { echo "$RESULT" | tail -20 >&2; stop "the source-data run ended with ${STATE:-no result}"; }
 ok "source data created (or kept, if it already had rows)"
 
-step "4 bundle deploy -t prod (project, production branch, jobs)"
-if db bundle deploy -t prod >/dev/null 2>&1; then
-  ok "prod deployed"
-else
-  ok "prod deployed in part: the synced tables and the prod app wait for the andon database (step 5), then step 7 deploys them"
-fi
+PY="$ROOT/.venv/bin/python"; [ -x "$PY" ] || PY="python3"
+setup_step() { "$PY" scripts/setup_step.py "$1" --profile "$PROFILE" --catalog "$CATALOG"; }
+run_step() { setup_step "$1"; rc=$?; [ $rc -eq 0 ] || exit $rc; }
 
-step "5 database andon on production (the bundle cannot create it yet)"
-has_andon_db() {
-  python3 -c 'import json,sys; s=json.dumps(json.load(sys.stdin)); sys.exit(0 if ("\"andon\"" in s or "/databases/andon\"" in s) else 1)'
-}
-for BR in production; do
-  if db postgres list-databases "projects/andon-live/branches/$BR" -o json 2>/dev/null | has_andon_db; then
-    ok "$BR has the andon database"
-  else
-    cat >&2 <<DBHELP
-   The andon database is missing on $BR. A person creates it once (the bundle cannot create it yet):
-     1. Find your owner role id (the last part of the name of your own user's role):
-          databricks postgres list-roles projects/andon-live/branches/$BR -p $PROFILE
-     2. Create the database, with that id in place of <owner-role-id>:
-          databricks postgres create-database projects/andon-live/branches/$BR --database-id andon \\
-            --json '{"spec":{"postgres_database":"andon","role":"projects/andon-live/branches/$BR/roles/<owner-role-id>"}}' -p $PROFILE
-     Then run this script again. It skips the steps that are already done.
-DBHELP
-    exit 3
-  fi
-done
+step "4 bundle deploy -t dev (Lakebase project, dev branch, dev jobs)"
+if db bundle deploy -t dev >/dev/null 2>&1; then ok "dev deployed"; else ok "dev deployed in part: the dev app waits for the andon database (step 5), then step 6 deploys it"; fi
 
-step "6 owner role (a person, once per project)"
-if [ "$OWNER_READY" -ne 1 ]; then
-  cat >&2 <<EOF
-   In the Lakebase SQL editor, on the production branch, as the project owner, run migrations/001_init.sql.
-   Then run these statements (record 001 so the migrate job skips it, then let the deployer run migrations as app_schema_owner):
+step "5 build dev (database and lookup lists on dev, empty database on production)"
+run_step build-dev
 
-     INSERT INTO andon.schema_migrations (version) VALUES ('001_init') ON CONFLICT DO NOTHING;
-     RESET ROLE;
-     GRANT app_schema_owner TO "$DEPLOYER_ID" WITH SET TRUE, INHERIT TRUE;
-
-   Then run this script again with --owner-role-ready.
-EOF
-  exit 3
-fi
-ok "owner role confirmed by the person who ran the SQL"
-
-step "7 bundle deploy -t prod again (synced tables, prod app)"
-db bundle deploy -t prod >/dev/null || stop "bundle deploy -t prod failed; fix the error above, then run this script again (a re-run is safe)"
-ok "production is complete"
-
-step "8 bundle deploy -t dev (dev branch = a copy of the finished production, dev app, dev jobs)"
-db bundle deploy -t dev >/dev/null || stop "bundle deploy -t dev failed"
+step "6 bundle deploy -t dev again (the dev app)"
+db bundle deploy -t dev >/dev/null || stop "bundle deploy -t dev failed; fix the error above, then run this script again (a re-run is safe)"
 ok "dev deployed"
 
-step "9 dev app role on production (zero grants)"
-scripts/bootstrap/create_dev_app_role_on_production.sh -p "$PROFILE" || stop "could not create the dev app role on production"
-ok "dev app role exists on production with no grants"
+step "7 finish dev (schema 001, sample stops, access, start the dev app)"
+run_step finish-dev
 
-step "10 migrate jobs (prod as the deployer, dev)"
-db bundle run migrate -t prod --params confirm_prod=yes >/dev/null || stop "prod migrate failed"
-db bundle run migrate -t dev >/dev/null || stop "dev migrate failed"
-ok "schema at 001 on production and dev; app roles granted"
+step "8 bundle deploy -t prod (the promotion)"
+db bundle deploy -t prod >/dev/null || stop "bundle deploy -t prod failed; fix the error above, then run this script again"
+ok "promoted"
 
-step "11 synced-table read grants (needs databricks_superuser)"
-for BR in dev production; do
-  "$ROOT/.venv/bin/python" scripts/bootstrap/grant_synced_reads.py "$BR" --profile "$PROFILE" >/dev/null 2>&1 \
-    || stop "grant_synced_reads failed for $BR; you need to be a databricks_superuser member (run it by hand to see the error)"
-done
-ok "app roles can read the synced tables"
+step "9 owner role on production (once per project)"
+if [ "$OWNER_READY" -ne 1 ]; then
+  setup_step owner-sql-show
+  echo "   STOP: read the SQL above. It runs on production as you. To run it, run this script again with --owner-role-ready." >&2
+  exit 3
+fi
+run_step owner-sql
 
-step "12 start the apps"
-db bundle run andon_live -t dev >/dev/null || stop "could not start andon-live-dev"
-db bundle run andon_live -t prod >/dev/null || stop "could not start andon-live"
-ok "both apps started"
+step "10 finish prod (migrations as the deployer, sample stops, access, start the prod app, skills)"
+run_step finish-prod
 
-step "13 check the starting state"
-PY="$ROOT/.venv/bin/python"; [ -x "$PY" ] || PY="python3"
-"$PY" scripts/reset_demo.py --check --profile "$PROFILE" || stop "the check reports problems (see above). A missing Git folder is a person step: create it at /Workspace/Users/$ME/andon-live-lakebase on main"
+step "11 check the starting state"
+run_step check
 echo
-echo "Setup finished. Open both apps once, then Cmd+Shift+R on the board after every app Deploy."
+echo "Setup finished. Open both apps once (Apps > andon-live-dev, then andon-live) and accept the consent page."
