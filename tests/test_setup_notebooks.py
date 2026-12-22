@@ -1,12 +1,14 @@
 """The workspace setup route: setup/00_settings ... 06_reset_or_remove, and chapter 01 that walks through it. No network."""
 import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 SETUP = ROOT / "setup"
+sys.path.insert(0, str(ROOT / "src"))
 ORDER = ["00_settings", "01_prepare", "02_build_dev", "03_finish_dev", "04_promote_prod", "05_finish_prod",
          "06_reset_or_remove"]
 
