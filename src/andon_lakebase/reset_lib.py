@@ -400,8 +400,10 @@ def refresh_times(conn, log: Callable = print) -> int:
     return n
 
 
-def restore_stops(conn, log: Callable = print) -> dict:
+def restore_stops(conn, log: Callable = print, baseline_open: Dict[int, Tuple[str, str]] = None) -> dict:
     """Delete stops above the baseline, put the six open stops back, re-point the id sequence.
+
+    baseline_open: the open stops of this installation (setup records them); defaults to the original demo's.
 
     Runs as app_schema_owner (the signed-in person must be allowed to SET ROLE to it).
     Touches only andon.line_stops. Returns what changed.
@@ -411,14 +413,15 @@ def restore_stops(conn, log: Callable = print) -> dict:
         cur.execute(f"SET ROLE {OWNER_ROLE}")
         cur.execute("DELETE FROM andon.line_stops WHERE stop_id > %s", (BASELINE_MAX_ID,))
         changed["deleted"] = cur.rowcount
-        ids = sorted(BASELINE_OPEN)
+        baseline_open = baseline_open or BASELINE_OPEN
+        ids = sorted(baseline_open)
         cur.execute(
             "UPDATE andon.line_stops SET status = 'OPEN', closed_at = NULL "
             "WHERE stop_id = ANY(%s) AND (status <> 'OPEN' OR closed_at IS NOT NULL)",
             (ids,),
         )
         changed["reopened"] = cur.rowcount
-        for stop_id, (station, reason) in BASELINE_OPEN.items():
+        for stop_id, (station, reason) in baseline_open.items():
             cur.execute(
                 "UPDATE andon.line_stops SET station_id = %s, reason_code = %s "
                 "WHERE stop_id = %s AND (station_id <> %s OR reason_code <> %s)",

@@ -90,9 +90,20 @@ def record_baseline(w, repo_root: Path) -> str:
     fps = {br: _stop_state(w, br)["fingerprint"] for br in ("dev", "production")}
     if fps["dev"] != fps["production"]:
         raise SetupStop("the sample stops on dev and production differ. Run setup/06_reset_or_remove with mode = reset.")
+    ep = lakebase_conn.primary_endpoint(w, PROJECT_ID, "dev")
+    conn = lakebase_conn.connect(w, ep)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT stop_id, station_id, reason_code FROM andon.line_stops "
+                        "WHERE stop_id <= %s AND status = 'OPEN' ORDER BY stop_id", (reset_lib.BASELINE_MAX_ID,))
+            open_stops = {str(r[0]): [r[1], r[2]] for r in cur.fetchall()}
+        conn.rollback()
+    finally:
+        conn.close()
     p = Path(repo_root) / SETTINGS_FILE
     settings = json.loads(p.read_text()) if p.exists() else {}
     settings["baseline_fingerprint"] = fps["dev"]
+    settings["baseline_open"] = open_stops
     p.write_text(json.dumps(settings, indent=2) + "\n")
     return "recorded the sample-stop baseline (dev and production match)"
 
@@ -429,11 +440,15 @@ def has_002(w, br: str) -> bool:
         conn.close()
 
 
-def restore_stops(w, br: str) -> str:
+def restore_stops(w, br: str, repo_root: Path = None) -> str:
     ep = lakebase_conn.primary_endpoint(w, PROJECT_ID, br)
     conn = lakebase_conn.connect(w, ep)
     try:
-        changed = reset_lib.restore_stops(conn, log=lambda *_: None)
+        saved = {}
+        p = Path(repo_root) / SETTINGS_FILE if repo_root else None
+        if p and p.exists():
+            saved = {int(k): tuple(v) for k, v in json.loads(p.read_text()).get("baseline_open", {}).items()}
+        changed = reset_lib.restore_stops(conn, log=lambda *_: None, baseline_open=saved or None)
         reset_lib.refresh_times(conn, log=lambda *_: None)
     finally:
         conn.close()

@@ -94,7 +94,7 @@ if MODE == "reset":
 
     step("R3 the 200 sample stops")
     for br in ("dev", "production"):
-        ok(setup_lib.restore_stops(w, br))
+        ok(setup_lib.restore_stops(w, br, ROOT))
     print("\nReset done. Next: Deployments > dev > Deploy, then Deployments > prod > Deploy. Then run this notebook with mode = check.")
 
 elif MODE == "remove":
