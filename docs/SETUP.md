@@ -89,11 +89,15 @@ databricks postgres create-database projects/andon-live/branches/production --da
 
 Do the same for `dev`. Use the id of the role for your own user, the last part of its name.
 
-**Step 7, the owner role and schema (once).** In the Lakebase SQL editor, on the `production` branch, as the project owner, run `migrations/001_init.sql`. Then run this statement, so the deployer can run migrations as the owner role:
+**Step 7, the owner role and schema (once).** In the Lakebase SQL editor, on the `production` branch, as the project owner, run `migrations/001_init.sql`. Then run these statements in the same session. The first records 001 so the migrate job doesn't apply it again; the last lets the deployer run migrations as the owner role:
 
 ```
+INSERT INTO andon.schema_migrations (version) VALUES ('001_init') ON CONFLICT DO NOTHING;
+RESET ROLE;
 GRANT app_schema_owner TO "<deployer application id>" WITH SET TRUE, INHERIT TRUE;
 ```
+
+The setup notebook (`setup/andon_live_setup.ipynb`, part 2) runs all of this for you.
 
 The script prints the deployer application id. Then run the script with `--owner-role-ready`:
 

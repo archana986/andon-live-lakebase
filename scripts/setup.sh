@@ -134,8 +134,10 @@ step "7 owner role (a person, once per project)"
 if [ "$OWNER_READY" -ne 1 ]; then
   cat >&2 <<EOF
    In the Lakebase SQL editor, on the production branch, as the project owner, run migrations/001_init.sql.
-   Then run this statement (it lets the deployer run migrations as app_schema_owner):
+   Then run these statements (record 001 so the migrate job skips it, then let the deployer run migrations as app_schema_owner):
 
+     INSERT INTO andon.schema_migrations (version) VALUES ('001_init') ON CONFLICT DO NOTHING;
+     RESET ROLE;
      GRANT app_schema_owner TO "$DEPLOYER_ID" WITH SET TRUE, INHERIT TRUE;
 
    Then run this script again with --owner-role-ready.
