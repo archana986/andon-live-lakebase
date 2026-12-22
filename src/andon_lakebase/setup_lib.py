@@ -111,7 +111,8 @@ def ensure_database(w, br: str, db: str = "andon") -> str:
 def owner_sql(repo_root: Path, deployer_id: str) -> str:
     init = (Path(repo_root) / "migrations" / "001_init.sql").read_text()
     grant = f'GRANT app_schema_owner TO "{deployer_id}" WITH SET TRUE, INHERIT TRUE;'
-    return init + "\n\n-- Lets the deployer run migrations as app_schema_owner.\n" + grant + "\n"
+    # 001 ends inside SET ROLE app_schema_owner; the GRANT must run as you, the owner.
+    return init + "\n\nRESET ROLE;\n-- Lets the deployer run migrations as app_schema_owner.\n" + grant + "\n"
 
 
 def run_owner_sql(w, repo_root: Path, deployer_id: str) -> str:
