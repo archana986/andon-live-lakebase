@@ -68,6 +68,17 @@ targets:
       postgres_database: projects/andon-live/branches/dev/databases/andon
       job_suffix: "-dev"
       app_name: andon-live-dev
+    # The dev branch is created by this target, so the dev app points at the
+    # branch resource: the deploy then creates the branch first.
+    resources:
+      apps:
+        andon_live:
+          resources:
+            - name: postgres
+              postgres:
+                branch: ${resources.postgres_branches.dev.name}
+                database: ${resources.postgres_branches.dev.name}/databases/andon
+                permission: CAN_CONNECT_AND_CREATE
 
   prod:
     mode: production

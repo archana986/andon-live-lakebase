@@ -1,10 +1,13 @@
 # Lakebase project, branches, computes and snapshot schedule for Andon Live.
 #
-# Everything lives under the prod target on purpose. The project is shared
-# infrastructure: the prod target owns it and `databricks bundle deploy -t prod`
-# creates it once. The dev target deploys only the dev app, bound to the
-# dev branch that this file creates. Declaring the project in both targets would
-# make each target's state try to create the same project.
+# The prod target owns the project and the production branch: `databricks
+# bundle deploy -t prod` creates them once. Declaring the project in both
+# targets would make each target's state try to create the same project.
+#
+# The dev branch belongs to the dev target on purpose. A branch is a copy of
+# its parent taken when it is created, so dev must be created after production
+# is complete (database, schema at 001, synced tables). Setup does production
+# first, then `deploy -t dev` copies the finished production into dev.
 #
 # All postgres_* bundle resources are Beta. If a deploy stops partway, re-run it
 # once. Fallback CLI commands are in docs/SETUP.md.
@@ -40,12 +43,6 @@ targets:
           is_protected: true
           replace_existing: true
 
-        # Long-lived integration branch, a copy of production at creation time.
-        dev:
-          branch_id: dev
-          parent: ${resources.postgres_projects.lakebase_project.name}
-          source_branch: ${resources.postgres_branches.production.name}
-          no_expiry: true
 
       postgres_endpoints:
         # Production compute: stays up through a long idle period.
@@ -58,15 +55,6 @@ targets:
           suspend_timeout_duration: 86400s
           replace_existing: true
 
-        # Dev compute: scales to zero when idle. Keep it warm on show day.
-        primary_dev:
-          endpoint_id: primary
-          parent: ${resources.postgres_branches.dev.name}
-          endpoint_type: ENDPOINT_TYPE_READ_WRITE
-          autoscaling_limit_min_cu: 0.5
-          autoscaling_limit_max_cu: 2
-          suspend_timeout_duration: 300s
-          replace_existing: true
 
       # Postgres login role for the deployer service principal on production.
       # Role name = the service principal's application (client) ID. It starts
@@ -95,3 +83,25 @@ targets:
             - daily_schedule:
                 hour: 3
               retention: 604800s
+
+  dev:
+    resources:
+      postgres_branches:
+        # Long-lived integration branch: a copy of the finished production,
+        # taken when the dev target is first deployed.
+        dev:
+          branch_id: dev
+          parent: projects/${var.project_id}
+          source_branch: projects/${var.project_id}/branches/production
+          no_expiry: true
+
+      postgres_endpoints:
+        # Dev compute: scales to zero when idle. Keep it warm on show day.
+        primary_dev:
+          endpoint_id: primary
+          parent: ${resources.postgres_branches.dev.name}
+          endpoint_type: ENDPOINT_TYPE_READ_WRITE
+          autoscaling_limit_min_cu: 0.5
+          autoscaling_limit_max_cu: 2
+          suspend_timeout_duration: 300s
+          replace_existing: true

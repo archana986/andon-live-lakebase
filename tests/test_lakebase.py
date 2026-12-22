@@ -13,11 +13,20 @@ def root_cfg():
 
 
 @pytest.fixture(scope="module")
-def res():
-    cfg = yaml.safe_load((ROOT / "resources" / "lakebase.yml").read_text())
-    # Lakebase infra is owned by exactly one target, so it is deployed once.
-    assert set(cfg["targets"]) == {"prod"}
+def cfg():
+    return yaml.safe_load((ROOT / "resources" / "lakebase.yml").read_text())
+
+
+@pytest.fixture(scope="module")
+def res(cfg):
+    # prod owns the project and production; dev owns only the dev branch and its compute.
+    assert set(cfg["targets"]) == {"prod", "dev"}
     return cfg["targets"]["prod"]["resources"]
+
+
+@pytest.fixture(scope="module")
+def dev_res(cfg):
+    return cfg["targets"]["dev"]["resources"]
 
 
 def test_direct_engine_is_explicit(root_cfg):
@@ -40,21 +49,38 @@ def test_production_branch_is_protected_and_adopted(res):
     assert b["no_expiry"] is True
 
 
-def test_dev_branch_children_of_production_without_expiry(res):
-    b = res["postgres_branches"]["dev"]
+def test_dev_branch_is_a_copy_of_production_made_by_the_dev_target(dev_res):
+    # Created by `deploy -t dev`, after production is complete, so the copy has the
+    # database, schema 001 and the synced tables.
+    b = dev_res["postgres_branches"]["dev"]
     assert b["branch_id"] == "dev"
     assert b["no_expiry"] is True
-    assert b["source_branch"] == "${resources.postgres_branches.production.name}"
+    assert b["parent"] == "projects/${var.project_id}"
+    assert b["source_branch"] == "projects/${var.project_id}/branches/production"
     assert not b.get("is_protected", False)
+    assert set(dev_res) == {"postgres_branches", "postgres_endpoints"}
 
 
-def test_no_feature_or_recovery_branches_in_bundle(res):
-    assert set(res["postgres_branches"]) == {"production", "dev"}
+def test_no_feature_or_recovery_branches_in_bundle(res, dev_res):
+    assert set(res["postgres_branches"]) == {"production"}
+    assert set(dev_res["postgres_branches"]) == {"dev"}
+
+
+def test_dev_app_waits_for_the_dev_branch(root_cfg):
+    pg = root_cfg["targets"]["dev"]["resources"]["apps"]["andon_live"]["resources"][0]["postgres"]
+    assert pg["branch"] == "${resources.postgres_branches.dev.name}"
+    assert pg["database"] == "${resources.postgres_branches.dev.name}/databases/andon"
+
+
+def test_synced_tables_wait_for_the_production_branch():
+    data = yaml.safe_load((ROOT / "resources" / "data.yml").read_text())
+    for t in data["targets"]["prod"]["resources"]["postgres_synced_tables"].values():
+        assert t["branch"] == "${resources.postgres_branches.production.name}"
 
 
 @pytest.mark.parametrize("key", ["primary_production", "primary_dev"])
-def test_endpoint_is_small_read_write_primary(res, key):
-    e = res["postgres_endpoints"][key]
+def test_endpoint_is_small_read_write_primary(res, dev_res, key):
+    e = {**res["postgres_endpoints"], **dev_res["postgres_endpoints"]}[key]
     assert e["endpoint_id"] == "primary"
     assert e["endpoint_type"] == "ENDPOINT_TYPE_READ_WRITE"
     assert 0.5 <= e["autoscaling_limit_min_cu"] <= 1
@@ -62,8 +88,8 @@ def test_endpoint_is_small_read_write_primary(res, key):
     assert e["replace_existing"] is True
 
 
-def test_dev_scales_to_zero_and_prod_suspends_slowly(res):
-    dev = res["postgres_endpoints"]["primary_dev"]
+def test_dev_scales_to_zero_and_prod_suspends_slowly(res, dev_res):
+    dev = dev_res["postgres_endpoints"]["primary_dev"]
     prod = res["postgres_endpoints"]["primary_production"]
     assert not dev.get("no_suspension", False)
     secs = lambda e: int(str(e["suspend_timeout_duration"]).rstrip("s"))

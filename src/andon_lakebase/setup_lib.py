@@ -133,6 +133,29 @@ def run_owner_sql(w, repo_root: Path, deployer_id: str) -> str:
 
 # ---------- part 3 ----------
 
+def require_dev_copy(w) -> str:
+    """dev is made by Deploy dev as a copy of the finished production. Check it has the database and the synced tables."""
+    try:
+        require_branches(w, names=("dev",))
+    except SetupStop:
+        raise SetupStop("There is no dev branch yet. Deploy the dev target (Deployments > dev > Deploy), then run part 3 again.")
+    if not has_database(w, "dev"):
+        raise SetupStop("dev has no andon database: it was copied before production was finished. "
+                        "Lakebase > Andon Live > Branches > dev > Reset from parent, then run part 3 again.")
+    ep = lakebase_conn.primary_endpoint(w, PROJECT_ID, "dev")
+    conn = lakebase_conn.connect(w, ep)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT to_regclass('andon_live.dim_station_synced') IS NOT NULL")
+            synced = bool(cur.fetchone()[0])
+    finally:
+        conn.close()
+    if not synced:
+        raise SetupStop("dev has no synced reference tables: it was copied before the second prod deploy. "
+                        "Lakebase > Andon Live > Branches > dev > Reset from parent, then run part 3 again.")
+    return "dev is a copy of production (andon database, schema, synced tables)"
+
+
 def ensure_dev_app_role(w) -> str:
     """Postgres role for the dev app's service principal on production, with no grants (the dev app must not read production)."""
     from databricks.sdk.service.postgres import Role, RoleAuthMethod, RoleIdentityType, RoleRoleSpec

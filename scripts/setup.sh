@@ -49,15 +49,16 @@ if [ "$DRY_RUN" -eq 1 ]; then
 [dry-run] 1 auth check                 databricks current-user me -p $PROFILE
 [dry-run] 2 deployer service principal lookup (andon-live-deployer; a person creates it first)
 [dry-run] 3 source data (andon_demo in $CATALOG): import notebooks/00_create_source_data.ipynb, run once
-[dry-run] 4 bundle deploy -t prod      (project, branches, prod app, synced tables, jobs)
-[dry-run] 5 database andon on production and dev (checked; a person creates it once if missing)
-[dry-run] 6 bundle deploy -t dev       (dev app, dev jobs)
-[dry-run] 7 owner role (SQL, a person): migrations/001_init.sql on production, then GRANT app_schema_owner to the deployer
-[dry-run] 8 dev app role on production with zero grants (scripts/bootstrap/create_dev_app_role_on_production.sh)
-[dry-run] 9 migrate jobs: prod (as the deployer, confirm_prod=yes) and dev
-[dry-run] 10 synced-table read grants (scripts/bootstrap/grant_synced_reads.py, needs databricks_superuser)
-[dry-run] 11 start the apps: bundle run andon_live -t dev, then -t prod
-[dry-run] 12 scripts/reset_demo.py --check (needs the Git folder on main, a person creates it first)
+[dry-run] 4 bundle deploy -t prod      (project, production branch, jobs; the synced tables and prod app wait for step 5)
+[dry-run] 5 database andon on production (checked; a person creates it once if missing)
+[dry-run] 6 owner role (SQL, a person): migrations/001_init.sql on production, record 001, then GRANT app_schema_owner to the deployer
+[dry-run] 7 bundle deploy -t prod again (synced tables, prod app): production is complete
+[dry-run] 8 bundle deploy -t dev       (dev branch = a copy of the finished production, dev app, dev jobs)
+[dry-run] 9 dev app role on production with zero grants (scripts/bootstrap/create_dev_app_role_on_production.sh)
+[dry-run] 10 migrate jobs: prod (as the deployer, confirm_prod=yes) and dev
+[dry-run] 11 synced-table read grants (scripts/bootstrap/grant_synced_reads.py, needs databricks_superuser)
+[dry-run] 12 start the apps: bundle run andon_live -t dev, then -t prod
+[dry-run] 13 scripts/reset_demo.py --check (needs the Git folder on main, a person creates it first)
 Nothing was changed.
 EOF
   exit 0
@@ -101,15 +102,18 @@ STATE="$(echo "$RESULT" | json "print((d.get('state') or {}).get('result_state',
 [ "$STATE" = "SUCCESS" ] || { echo "$RESULT" | tail -20 >&2; stop "the source-data run ended with ${STATE:-no result}"; }
 ok "source data created (or kept, if it already had rows)"
 
-step "4 bundle deploy -t prod (project, branches, prod app, synced tables, jobs)"
-db bundle deploy -t prod >/dev/null || stop "bundle deploy -t prod failed; fix the error above, then run this script again (a re-run is safe)"
-ok "prod deployed"
+step "4 bundle deploy -t prod (project, production branch, jobs)"
+if db bundle deploy -t prod >/dev/null 2>&1; then
+  ok "prod deployed"
+else
+  ok "prod deployed in part: the synced tables and the prod app wait for the andon database (step 5), then step 7 deploys them"
+fi
 
-step "5 database andon on production and dev (the bundle cannot create it yet)"
+step "5 database andon on production (the bundle cannot create it yet)"
 has_andon_db() {
   python3 -c 'import json,sys; s=json.dumps(json.load(sys.stdin)); sys.exit(0 if ("\"andon\"" in s or "/databases/andon\"" in s) else 1)'
 }
-for BR in production dev; do
+for BR in production; do
   if db postgres list-databases "projects/andon-live/branches/$BR" -o json 2>/dev/null | has_andon_db; then
     ok "$BR has the andon database"
   else
@@ -126,11 +130,7 @@ DBHELP
   fi
 done
 
-step "6 bundle deploy -t dev (dev app and dev jobs)"
-db bundle deploy -t dev >/dev/null || stop "bundle deploy -t dev failed"
-ok "dev deployed"
-
-step "7 owner role (a person, once per project)"
+step "6 owner role (a person, once per project)"
 if [ "$OWNER_READY" -ne 1 ]; then
   cat >&2 <<EOF
    In the Lakebase SQL editor, on the production branch, as the project owner, run migrations/001_init.sql.
@@ -146,28 +146,36 @@ EOF
 fi
 ok "owner role confirmed by the person who ran the SQL"
 
-step "8 dev app role on production (zero grants)"
+step "7 bundle deploy -t prod again (synced tables, prod app)"
+db bundle deploy -t prod >/dev/null || stop "bundle deploy -t prod failed; fix the error above, then run this script again (a re-run is safe)"
+ok "production is complete"
+
+step "8 bundle deploy -t dev (dev branch = a copy of the finished production, dev app, dev jobs)"
+db bundle deploy -t dev >/dev/null || stop "bundle deploy -t dev failed"
+ok "dev deployed"
+
+step "9 dev app role on production (zero grants)"
 scripts/bootstrap/create_dev_app_role_on_production.sh -p "$PROFILE" || stop "could not create the dev app role on production"
 ok "dev app role exists on production with no grants"
 
-step "9 migrate jobs (prod as the deployer, dev)"
+step "10 migrate jobs (prod as the deployer, dev)"
 db bundle run migrate -t prod --params confirm_prod=yes >/dev/null || stop "prod migrate failed"
 db bundle run migrate -t dev >/dev/null || stop "dev migrate failed"
 ok "schema at 001 on production and dev; app roles granted"
 
-step "10 synced-table read grants (needs databricks_superuser)"
+step "11 synced-table read grants (needs databricks_superuser)"
 for BR in dev production; do
   "$ROOT/.venv/bin/python" scripts/bootstrap/grant_synced_reads.py "$BR" --profile "$PROFILE" >/dev/null 2>&1 \
     || stop "grant_synced_reads failed for $BR; you need to be a databricks_superuser member (run it by hand to see the error)"
 done
 ok "app roles can read the synced tables"
 
-step "11 start the apps"
+step "12 start the apps"
 db bundle run andon_live -t dev >/dev/null || stop "could not start andon-live-dev"
 db bundle run andon_live -t prod >/dev/null || stop "could not start andon-live"
 ok "both apps started"
 
-step "12 check the starting state"
+step "13 check the starting state"
 PY="$ROOT/.venv/bin/python"; [ -x "$PY" ] || PY="python3"
 "$PY" scripts/reset_demo.py --check --profile "$PROFILE" || stop "the check reports problems (see above). A missing Git folder is a person step: create it at /Workspace/Users/$ME/andon-live-lakebase on main"
 echo
