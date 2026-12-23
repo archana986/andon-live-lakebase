@@ -159,7 +159,9 @@ After this step only the deployer service principal changes production.
 
 **Do**
 
-1. Open `setup/04_promote_prod` and click **Run all**. It stops with `STOP: read the SQL above` and prints the **owner SQL**: `migrations/001_init.sql`, one line that records 001, and one `GRANT` that lets the deployer run migrations as `app_schema_owner`.
+1. Open `setup/04_promote_prod` and click **Run all**. It stops with `STOP: read the SQL above` and prints the **owner SQL**: `migrations/001_init.sql`, one line that records 001, and one `GRANT` that lets the deployer run migrations as `app_schema_owner`. The stop shows as a red error box (`SetupStop: STOP: read the SQL above ...`, the cell says **Last execution failed**) with **Fix error** and **Debug** buttons. **This is the checkpoint, not a failure. Don't click Fix error or Debug.**
+
+   ![The checkpoint: a red SetupStop box. Don't click Fix error.](images/01_setup/a8_stop_checkpoint.png)
 2. Read it. In **Parameters**, set `confirm_owner_sql` to `yes`, then **Run all** again.
 
 **You should see**
