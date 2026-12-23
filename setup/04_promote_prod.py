@@ -8,7 +8,7 @@
 # MAGIC
 # MAGIC Production is protected and, after this, only the deployer service principal changes it. This notebook does the one-time bootstrap a person does once per project, the **owner SQL**: `migrations/001_init.sql`, a line that records 001, and one `GRANT` that lets the deployer run migrations as `app_schema_owner`.
 # MAGIC
-# MAGIC It is a checkpoint: the first run only **shows** the SQL and stops with a red **SetupStop** box (the cell says *Last execution failed*). **That is the checkpoint, not an error: don't click Fix error or Debug.** Read it, set `confirm_owner_sql` to `yes` in **Parameters** (the `{ }` icon), and **Run all** again.
+# MAGIC It is a checkpoint: the first run only **shows** the SQL and stops with a red **SetupStop** box (the cell says *Last execution failed*). **That is the checkpoint, not an error: don't click Fix error or Debug.** **Read the SQL first.** Then set `confirm_owner_sql` to `yes` in **Parameters** (the `{ }` icon). **Choosing yes applies it right away** (the notebook re-runs by itself); if it doesn't, click **Run all**.
 # MAGIC
 # MAGIC **Next:** `05_finish_prod`.
 
