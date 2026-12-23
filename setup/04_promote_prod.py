@@ -8,7 +8,7 @@
 # MAGIC
 # MAGIC Production is protected and, after this, only the deployer service principal changes it. This notebook does the one-time bootstrap a person does once per project, the **owner SQL**: `migrations/001_init.sql`, a line that records 001, and one `GRANT` that lets the deployer run migrations as `app_schema_owner`.
 # MAGIC
-# MAGIC It is a checkpoint: the first run only **shows** the SQL. Read it, set `confirm_owner_sql` to `yes` in **Parameters** (the `{ }` icon), and **Run all** again.
+# MAGIC It is a checkpoint: the first run only **shows** the SQL and stops with a red **SetupStop** box (the cell says *Last execution failed*). **That is the checkpoint, not an error: don't click Fix error or Debug.** **Read the SQL first.** Then set `confirm_owner_sql` to `yes` in **Parameters** (the `{ }` icon). **Choosing yes applies it right away** (the notebook re-runs by itself); if it doesn't, click **Run all**.
 # MAGIC
 # MAGIC **Next:** `05_finish_prod`.
 
@@ -82,7 +82,7 @@ step("11 owner role on production (once per project)")
 DEPLOYER_ID = setup_lib.find_deployer(w)
 if dbutils.widgets.get("confirm_owner_sql") != "yes":
     print(setup_lib.owner_sql(ROOT, DEPLOYER_ID))
-    stop("read the SQL above. It runs on the production branch as you. To run it, set confirm_owner_sql to yes and Run all again.")
+    stop("read the SQL above. It runs on the production branch as you. To run it, set confirm_owner_sql to yes and Run all again. (This red box is the checkpoint, not an error: do not click Fix error.)")
 ok(setup_lib.run_owner_sql(w, ROOT, DEPLOYER_ID))
 
 print("\nDone. Next: setup/05_finish_prod.")

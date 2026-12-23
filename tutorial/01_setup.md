@@ -93,7 +93,9 @@ Prefer the CLI? `scripts/setup.sh -p <profile> --catalog <catalog>` does steps A
 **You should see**
 
 - The notebook prints `ok: found it (application id ends ...)` and `ok: source data ready`.
-- The deploy creates the **Lakebase project** (Lakebase makes its first branch, `production`, empty), the **`dev` branch** and its compute, and the dev jobs. It ends with `1 failed`: the dev app. **That is expected**: the app waits for the `andon` database that A5 creates.
+- The deploy creates the **Lakebase project** (Lakebase makes its first branch, `production`, empty), the **`dev` branch** and its compute, and the dev jobs. It ends with `Resources: 7 created, ... 1 failed` and `Failed running "deploy" on "dev" target`. **That is expected.** The one failure is the dev app (`Database .../branches/dev/databases/andon does not exist`): the app waits for the `andon` database that A5 creates. A red **Error deploying bundle** message pops up and a **Diagnose error** button appears: close the message and **don't click Diagnose error**. Go on to A5.
+
+  ![The first Deploy dev: 7 created, 1 failed (the dev app). Expected.](images/01_setup/a4_deploy_dev_expected_failure.png)
 
 **If not**
 
@@ -157,8 +159,10 @@ After this step only the deployer service principal changes production.
 
 **Do**
 
-1. Open `setup/04_promote_prod` and click **Run all**. It stops with `STOP: read the SQL above` and prints the **owner SQL**: `migrations/001_init.sql`, one line that records 001, and one `GRANT` that lets the deployer run migrations as `app_schema_owner`.
-2. Read it. In **Parameters**, set `confirm_owner_sql` to `yes`, then **Run all** again.
+1. Open `setup/04_promote_prod` and click **Run all**. It stops with `STOP: read the SQL above` and prints the **owner SQL**: `migrations/001_init.sql`, one line that records 001, and one `GRANT` that lets the deployer run migrations as `app_schema_owner`. The stop shows as a red error box (`SetupStop: STOP: read the SQL above ...`, the cell says **Last execution failed**) with **Fix error** and **Debug** buttons. **This is the checkpoint, not a failure. Don't click Fix error or Debug.**
+
+   ![The checkpoint: a red SetupStop box. Don't click Fix error.](images/01_setup/a8_stop_checkpoint.png)
+2. **Read the SQL first.** Then, in **Parameters**, set `confirm_owner_sql` to `yes`. **Choosing yes applies it right away:** the notebook re-runs by itself and prints the `ok` line below. If it doesn't re-run, click **Run all**. Running it twice is safe.
 
 **You should see**
 
@@ -259,7 +263,7 @@ These four steps are read-only, except step 1.3, which raises one stop on produc
 
 - Both apps show **Running**, and each footer names its own branch (`dev`, `production`) with schema `001`.
 - The production board shows your stop from 1.3 as **OPEN**, with **ACKNOWLEDGED 0**.
-- `setup/06_reset_or_remove` with `mode` = `check` prints `Starting state OK` (it changes nothing).
+- `setup/06_reset_or_remove` with `mode` = `check` prints `Starting state OK` (it changes nothing). Your stop from 1.3 is part of the starting point, and it does not matter how long ago setup ran. Then go straight to chapter 02.
 
 ## What can go wrong
 
