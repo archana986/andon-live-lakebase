@@ -263,7 +263,7 @@ These four steps are read-only, except step 1.3, which raises one stop on produc
 
 - Both apps show **Running**, and each footer names its own branch (`dev`, `production`) with schema `001`.
 - The production board shows your stop from 1.3 as **OPEN**, with **ACKNOWLEDGED 0**.
-- `setup/06_reset_or_remove` with `mode` = `check` prints `Starting state OK` (it changes nothing).
+- `setup/06_reset_or_remove` with `mode` = `check` prints `Starting state OK` (it changes nothing). Your stop from 1.3 is part of the starting point, and it does not matter how long ago setup ran. Then go straight to chapter 02.
 
 ## What can go wrong
 

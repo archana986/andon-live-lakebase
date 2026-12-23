@@ -2,7 +2,7 @@
 
 **Goal:** create one name in two places. `feat-ack` is a Git branch in the Git folder, and a Lakebase branch of `dev`. Then prove that `feat-ack` has the same data as `dev`, that the dev app cannot write to production, and that production is protected.
 
-**Before you start:** the gate in chapter 01 must print `Starting state OK`.
+**Before you start:** chapter 01 ended with `Starting state OK`. The starting point is the 200 sample stops plus the stop you raised in 1.3 (#201).
 
 The steps are 2.1 to 2.5, then 2.7 and 2.8. Step 2.6 (starting Genie Code) is the first step of chapter 03.
 

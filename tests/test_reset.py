@@ -428,3 +428,14 @@ def test_refresh_times_shifts_only_baseline_rows_as_owner_and_commits():
     assert sqls[1].startswith("UPDATE andon.line_stops SET raised_at = raised_at + d.delta")
     assert "stop_id <= 200" in sqls[1] and "DELETE" not in sqls[1].upper()
     assert conn.commits == 1
+
+
+def test_learner_check_skips_stage_only_rules():
+    from andon_lakebase import setup_lib as s
+    stale = r.stop_problems({**GOOD, "newest_open_age_min": 86})[0]
+    extra = r.stop_problems({**GOOD, "extra": 1})[0]
+    assert s.stage_only("dev", stale) and s.stage_only("production", stale)
+    assert s.stage_only("production", extra)          # the learner's #201 from step 1.3
+    assert not s.stage_only("dev", extra)             # extra stops on dev are still a problem
+    differ = r.stop_problems({**GOOD, "fingerprint": "x"})[0]
+    assert not s.stage_only("production", differ)     # changed seed rows are still a problem
