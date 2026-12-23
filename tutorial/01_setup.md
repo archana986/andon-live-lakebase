@@ -93,7 +93,9 @@ Prefer the CLI? `scripts/setup.sh -p <profile> --catalog <catalog>` does steps A
 **You should see**
 
 - The notebook prints `ok: found it (application id ends ...)` and `ok: source data ready`.
-- The deploy creates the **Lakebase project** (Lakebase makes its first branch, `production`, empty), the **`dev` branch** and its compute, and the dev jobs. It ends with `1 failed`: the dev app. **That is expected**: the app waits for the `andon` database that A5 creates.
+- The deploy creates the **Lakebase project** (Lakebase makes its first branch, `production`, empty), the **`dev` branch** and its compute, and the dev jobs. It ends with `Resources: 7 created, ... 1 failed` and `Failed running "deploy" on "dev" target`. **That is expected.** The one failure is the dev app (`Database .../branches/dev/databases/andon does not exist`): the app waits for the `andon` database that A5 creates. A red **Error deploying bundle** message pops up and a **Diagnose error** button appears: close the message and **don't click Diagnose error**. Go on to A5.
+
+  ![The first Deploy dev: 7 created, 1 failed (the dev app). Expected.](images/01_setup/a4_deploy_dev_expected_failure.png)
 
 **If not**
 

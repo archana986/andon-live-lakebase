@@ -8,7 +8,7 @@
 # MAGIC
 # MAGIC Checks the deployer service principal and creates the synthetic source data in your catalog.
 # MAGIC
-# MAGIC **Next:** **Deploy dev**. It creates the Lakebase project (Lakebase makes its first branch, `production`, empty), the `dev` branch and its compute, the dev jobs and the dev app. The dev app is expected to **fail** this first time: it waits for the `andon` database that `02_build_dev` creates.
+# MAGIC **Next:** **Deploy dev**. It creates the Lakebase project (Lakebase makes its first branch, `production`, empty), the `dev` branch and its compute, the dev jobs and the dev app. The dev app is expected to **fail** this first time: it waits for the `andon` database that `02_build_dev` creates. The panel shows `7 created ... 1 failed` and a red **Error deploying bundle** message: close it and **don't click Diagnose error**.
 # MAGIC
 # MAGIC Prefer the CLI? `scripts/setup.sh` runs the same steps from your computer.
 
@@ -77,4 +77,7 @@ dbutils.notebook.run("../notebooks/00_create_source_data", 1800,
                      {"catalog": CATALOG, "source_schema": SOURCE_SCHEMA, "overwrite": "no"})
 ok("source data ready")
 
-print("\nDone. Next: Deployments > dev > Deploy (the dev app fails this first time: expected). Then setup/02_build_dev.")
+print("\nDone. Next: Deployments > dev > Deploy.")
+print("The deploy ends '7 created ... 1 failed' with a red 'Error deploying bundle' message: EXPECTED.")
+print("The one failure is the dev app (database andon does not exist yet). Don't click Diagnose error.")
+print("Then open setup/02_build_dev.")
