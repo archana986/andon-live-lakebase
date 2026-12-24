@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "app"))
 
-from andon_lakebase import ci_lib, reset_lib as r  # noqa: E402
+from andon_lakebase import reset_lib as r  # noqa: E402
 import branches as bv  # noqa: E402
 import app as andon_app  # noqa: E402
 import db  # noqa: E402
@@ -165,66 +165,6 @@ def test_with_retries_never_retries_a_refusal():
 def test_with_retries_rejects_zero_attempts():
     with pytest.raises(ValueError):
         r.with_retries(lambda: None, attempts=0)
-
-
-# ---- F3: the CI branch helpers ---------------------------------------------------
-
-def test_ci_branch_name_is_ci_pr_and_the_number():
-    assert ci_lib.ci_branch_name(12) == "ci-pr-12"
-
-
-@pytest.mark.parametrize("bad", [0, -1, "12", True, None])
-def test_ci_branch_name_refuses_anything_that_is_not_a_positive_number(bad):
-    with pytest.raises(ValueError):
-        ci_lib.ci_branch_name(bad)
-
-
-@pytest.mark.parametrize("name", ["ci-pr-12", "ci-pr-1"])
-def test_assert_ci_branch_accepts_only_ci_pr_names(name):
-    assert ci_lib.assert_ci_branch(name) == name
-
-
-@pytest.mark.parametrize("name", ["dev", "production", "main", "ci-pr-0", "ci-pr-12x", "feat-ack", "ci-pr-", ""])
-def test_assert_ci_branch_refuses_everything_else(name):
-    with pytest.raises(ValueError):
-        ci_lib.assert_ci_branch(name)
-
-
-def test_columns_added_lists_only_new_columns_sorted():
-    dev = {("line_stops", "stop_id"), ("line_stops", "status")}
-    branch = dev | {("line_stops", "acknowledged_at"), ("line_stops", "acknowledged_by")}
-    assert ci_lib.columns_added(dev, branch) == ["line_stops.acknowledged_at", "line_stops.acknowledged_by"]
-
-
-def test_comment_body_has_the_marker_and_the_results():
-    body = ci_lib.comment_body(branch="ci-pr-7", migrations_applied=["002_ack"], columns_added_list=["line_stops.acknowledged_at"],
-                               test_passed=False, test_summary="1 failed")
-    assert body.startswith(ci_lib.COMMENT_MARKER)
-    assert "`ci-pr-7`" in body and "002_ack" in body and "`line_stops.acknowledged_at`" in body
-    assert "FAILED" in body and "1 failed" in body
-    assert "dev" in body and "production" in body  # states what it does not touch
-
-
-def test_comment_body_refuses_a_non_ci_branch():
-    with pytest.raises(ValueError):
-        ci_lib.comment_body(branch="dev", migrations_applied=[], columns_added_list=[], test_passed=True, test_summary="")
-
-
-def test_pr_workflow_skips_on_forks_and_deletes_on_close():
-    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "pr-dry-run.yml").read_text())
-    on = wf.get("on") or wf.get(True)  # PyYAML reads the bare key `on` as the boolean True
-    assert on["pull_request"]["types"] == ["opened", "synchronize", "reopened", "closed"]
-    assert wf["jobs"]["dry-run"]["if"] == "github.event.action != 'closed'"
-    assert wf["jobs"]["cleanup"]["if"] == "github.event.action == 'closed'"
-    text = (ROOT / ".github" / "workflows" / "pr-dry-run.yml").read_text()
-    assert "CI secrets are not set" in text and "scripts/scan_private.sh" in text
-    assert "pr_dry_run.py delete" in text and "pr_dry_run.py run" in text
-
-
-def test_pr_workflow_keeps_secret_values_out_of_the_file():
-    text = (ROOT / ".github" / "workflows" / "pr-dry-run.yml").read_text()
-    assert not re.search(r"dapi[0-9a-f]{8,}|client_secret:\s*[^$\s]", text)
-    assert text.count("${{ secrets.DATABRICKS_CLIENT_SECRET }}") >= 2
 
 
 # ---- F2: the branch view (pure functions and the endpoint) -----------------------
@@ -608,7 +548,7 @@ def test_readme_has_the_architecture_image_and_the_run_section():
     assert "docs/images/architecture.png" in t and "## Run it yourself" in t
     assert (ROOT / "docs" / "images" / "architecture.png").is_file()
     assert "scripts/setup.sh" in t
-    for needle in ["## One change", "--catalog <catalog>", "feat-ack", "pr-dry-run.yml", "002_ack.sql"]:
+    for needle in ["## One change", "--catalog <catalog>", "feat-ack", "002_ack.sql"]:
         assert needle in t, needle
 
 

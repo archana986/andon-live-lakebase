@@ -15,7 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from andon_lakebase import ci_lib, reset_lib as r, synth_data  # noqa: E402
+from andon_lakebase import reset_lib as r, synth_data  # noqa: E402
 
 
 def _load_module(name: str, rel_path: str):
@@ -299,27 +299,7 @@ def test_build_steps_deletes_github_feature_branches_before_recloning_git_folder
     assert idx_revert < idx_reclone
 
 
-# ---- Part 2: CI in its own project (andon-live-ci), shared synth_data ----
-
-def test_resolve_ci_project_defaults_to_andon_live_ci_and_refuses_andon_live(monkeypatch):
-    monkeypatch.delenv("ANDON_CI_PROJECT", raising=False)
-    assert ci_lib.resolve_ci_project() == "andon-live-ci"
-    monkeypatch.setenv("ANDON_CI_PROJECT", "andon-live-ci-2")
-    assert ci_lib.resolve_ci_project() == "andon-live-ci-2"
-    with pytest.raises(ValueError, match="Refusing to run CI against project 'andon-live'"):
-        ci_lib.resolve_ci_project("andon-live")
-    monkeypatch.setenv("ANDON_CI_PROJECT", "andon-live")
-    with pytest.raises(ValueError, match="Refusing to run CI against project 'andon-live'"):
-        ci_lib.resolve_ci_project()
-
-
-def test_pr_dry_run_cli_refuses_andon_live_for_all_commands(capsys):
-    pr = _load_module("pr_dry_run", "scripts/ci/pr_dry_run.py")
-    assert pr.main(["ensure-base", "--project", "andon-live"]) == 2
-    assert pr.main(["run", "--pr", "5", "--project", "andon-live"]) == 2
-    assert pr.main(["delete", "--pr", "5", "--project", "andon-live"]) == 2
-    assert "Refusing to run CI against project 'andon-live'" in capsys.readouterr().err
-
+# ---- Part 2: shared synth_data ----
 
 def test_synth_data_is_deterministic_and_matches_baseline_shape():
     rows1 = synth_data.generate_seed_stops()
@@ -364,23 +344,6 @@ def test_seed_ci_dimensions_creates_tables_and_inserts_all_rows():
     assert len(many) == 2
     assert len(many[0][2]) == len(synth_data.STATIONS)
     assert len(many[1][2]) == len(synth_data.REASONS)
-
-
-def test_pr_workflow_runs_ensure_base_before_run():
-    text = (ROOT / ".github" / "workflows" / "pr-dry-run.yml").read_text()
-    idx_base = text.index("pr_dry_run.py ensure-base")
-    idx_run = text.index("pr_dry_run.py run")
-    assert idx_base < idx_run
-
-
-def test_setup_and_readme_document_project_isolation_and_real_acls():
-    setup = (ROOT / "docs" / "SETUP.md").read_text()
-    for needle in ["andon-live-ci", "CAN_MANAGE", "CAN CREATE", "zero permissions on `andon-live`", "delete-project projects/andon-live-ci"]:
-        assert needle in setup, needle
-    readme = (ROOT / "README.md").read_text()
-    assert "**In real use:**" in readme
-    assert "keep production in its own Lakebase project" in readme
-    assert "CAN_MANAGE" in readme
 
 
 # ---- Part 3: UI status fixes, wording fix, and origin/main comparison ----

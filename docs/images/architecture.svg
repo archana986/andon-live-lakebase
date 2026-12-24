@@ -45,7 +45,7 @@
   <rect class="ext" x="20" y="620" width="260" height="190"/>
   <text class="extt" x="36" y="646">GitHub</text>
   <rect class="box" x="40" y="680" width="220" height="92"/>
-  <text class="t" x="150" y="712">main + pull requests</text><text class="s" x="150" y="752">code diff, CI dry run</text><text class="s" x="150" y="734">push / pull from the Git folder</text>
+  <text class="t" x="150" y="712">main + pull requests</text><text class="s" x="150" y="752">code diff and review</text><text class="s" x="150" y="734">push / pull from the Git folder</text>
 
   <!-- Databricks Data Intelligence Platform -->
   <rect x="300" y="62" width="1290" height="770" fill="#1B5162"/>
@@ -104,7 +104,7 @@
   <rect class="pnl" x="1310" y="300" width="260" height="270"/>
   <text class="pnlt" x="1326" y="326">IDENTITIES</text>
   <text class="t" x="1440" y="360">Deployer service principal</text><text class="s" x="1440" y="378">runs migrations on production</text>
-  <text class="t" x="1440" y="410">CI service principal</text><text class="s" x="1440" y="428">creates and deletes ci-pr-N only</text>
+  <text class="t" x="1440" y="410">You</text><text class="s" x="1440" y="428">build on dev, review, approve</text>
   <text class="t" x="1440" y="460">App service principals</text><text class="s" x="1440" y="478">read and write their own branch</text>
   <text class="t" x="1440" y="510">Dev app role on production</text><text class="s" x="1440" y="528">zero grants: cannot write there</text>
 
