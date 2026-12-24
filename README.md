@@ -59,7 +59,7 @@ Branch limits: [500 branches, 20 computes, 1 protected branch, restore window 2 
 
 ## One change
 
-This is the path to prove: a Git branch and a Lakebase branch with the same name, one migration, a pull request, and the CI dry run.
+This is the path to prove: a Git branch and a Lakebase branch with the same name, one migration and a pull request.
 
 Before using Genie Code on a feature branch, run the pre-flight in [`docs/SETUP.md`](docs/SETUP.md#before-you-paste-the-genie-code-prompt): Genie Code settings, Actions = **Ask first**, no tool marked *Always allow*, do not pick *Only auto-approve this chat*, re-run `scripts/install-skills.sh`, and never run this flow as a job or scheduled task.
 
@@ -90,7 +90,7 @@ git commit -m "002: acknowledge before close"
 git push -u origin feat-ack
 ```
 
-Open a pull request from `feat-ack` into `main`. The workflow `.github/workflows/pr-dry-run.yml` creates Lakebase branch `ci-pr-<number>` in the CI project `andon-live-ci`, applies the migration, runs the branch tests, and posts one comment. It deletes that branch when the pull request closes. Forks with no CI secrets skip the job and stay green. The three secrets and the CI service principal are in [`docs/SETUP.md`](docs/SETUP.md#8-pull-request-dry-run-ci-service-principal).
+Open a pull request from `feat-ack` into `main`. This repo ships no CI workflow: the proof is the migration and tests you ran on `feat-ack`. To automate that proof on every pull request, see [`docs/SETUP.md`](docs/SETUP.md#8-optional-add-your-own-pull-request-check).
 
 Check the Git branch before you build on it. It must equal `main`:
 
@@ -127,7 +127,7 @@ Migrations are **forward only**: numbered files, never edited after they run, an
 
 ## Cleanup
 
-Delete the feature, recovery and `ci-pr-*` branches when you are done. Never delete `production` or `dev` this way. The full cleanup order is in [`docs/SETUP.md`](docs/SETUP.md#11-cleanup).
+Delete the feature and recovery branches when you are done. Never delete `production` or `dev` this way. The full cleanup order is in [`docs/SETUP.md`](docs/SETUP.md#11-cleanup).
 
 ## Synthetic data only
 
@@ -147,22 +147,21 @@ app/                  FastAPI app: operator view, supervisor board, branches vie
 migrations/           numbered, forward-only SQL (001_init.sql, 002_ack.sql on feature branches)
 notebooks/            source data, migrate, seed, point-in-time recovery (.ipynb)
 tutorial/             step-by-step chapters 00 to 06 (.md to read; databricks/*.ipynb to import), images/
-src/andon_lakebase/   shared helpers: connections, migrate runner, seed, recovery, reset, CI checks
+src/andon_lakebase/   shared helpers: connections, migrate runner, seed, recovery, reset
 skills/               Genie Code skills (also in .agents/skills/ for local agents)
 AGENTS.md             rules for any coding agent in this repo
-scripts/              setup.sh, reset_demo.py, bootstrap steps, PR dry run, private-value scan
+scripts/              setup.sh, reset_demo.py, bootstrap steps, private-value scan
 tests/                unit tests; tests/integration needs a throwaway branch
 docs/                 SETUP.md (the one setup path), deck.pdf, images/ (architecture, repo layout)
-.github/workflows/    pull-request dry run on a Lakebase branch
 ```
 
 </details>
 
 ## Going to production
 
-This demo runs each step by hand so you can see it. A production setup keeps the same shape and automates it: a pull request creates a branch for the change, the migrations run on that branch, the tests run against it, and the branch is deleted when the pull request closes. The deploy to production runs from CI as a service principal, and the migrate job runs as the deployer. The repo already has the pull-request dry run in `.github/workflows/pr-dry-run.yml`.
+This demo runs each step by hand so you can see it. A production setup keeps the same shape and automates it: a pull request creates a branch for the change, the migrations run on that branch, the tests run against it, and the branch is deleted when the pull request closes. The deploy to production runs from CI as a service principal, and the migrate job runs as the deployer. How to add that pull-request check yourself is in [`docs/SETUP.md`](docs/SETUP.md#8-optional-add-your-own-pull-request-check).
 
-**In real use:** keep production in its own Lakebase project. Anything that can create branches in a project needs `CAN_MANAGE` on the whole project, which can also change that project's protected branch. This demo uses one project (`andon-live`) so branching from production data is visible in a live demo; CI runs in its own isolated project (`andon-live-ci`) with zero permissions on `andon-live`.
+**In real use:** keep production in its own Lakebase project. Anything that can create branches in a project needs `CAN_MANAGE` on the whole project, which can also change that project's protected branch. This demo uses one project (`andon-live`) so branching from production data is visible in a live demo; a CI check you add should run in its own project with zero permissions on `andon-live`.
 
 ## What we simplified
 

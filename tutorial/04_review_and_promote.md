@@ -50,13 +50,12 @@
 **You should see**
 
 - **Pull request successfully merged and closed.**
-- The checks may show one failing check, the pull-request dry run. In our run, the merge still went through.
 
 **If not**
 
-- The dry run is red because your workspace IP access list blocks GitHub's hosted runners. That is expected. The workflow needs its own secrets and skips on forks without them. Chapter 04 does not depend on it; the merge is the step that matters.
+- There is no **Merge pull request** button: you are signed in with a GitHub account that cannot write to the repository. Switch to the account that owns it.
 
-![Merge box: no conflicts, one failing check](images/04_review_and_promote/03.png)
+![Merge box: no conflicts](images/04_review_and_promote/03.png)
 ![Pull request merged and closed](images/04_review_and_promote/04.png)
 
 ### 4.4 Switch the Git folder to main and pull
@@ -290,7 +289,6 @@
 
 - **The app shows old code.** It runs the code from before the last bundle deploy. Click **Deploy** on the app, then reload the board with Cmd+Shift+R.
 - **The browser shows the old board.** It cached the JavaScript. Press Cmd+Shift+R.
-- **The dry run is red.** A workspace IP access list blocks GitHub's hosted runners. Expected. Use a self-hosted runner on an allowed network if you need it green.
 - **The deploy fails with `no value assigned to required variable catalog`.** Set `catalog` under **Configure variable overrides**.
 - **The Git folder asks two questions when you switch and pull.** Click **Switch branch anyway**, then **Pull anyway**. Both are expected.
 - **The production migrate run did not start.** Check that `confirm_prod` is exactly `yes`.

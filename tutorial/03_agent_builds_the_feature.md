@@ -153,7 +153,7 @@ On branch feat-ack ONLY: add acknowledged_by and acknowledged_at to andon.line_s
 ![Commit message in the Git dialog](images/03_agent_builds_the_feature/13.png)
 ![Pushed to feat-ack](images/03_agent_builds_the_feature/14.png)
 
-### 3.6 Open the pull request and read the CI dry run
+### 3.6 Open the pull request
 
 **Do**
 
@@ -163,7 +163,7 @@ On branch feat-ack ONLY: add acknowledged_by and acknowledged_at to andon.line_s
 **You should see**
 
 - **Able to merge**, one commit, and the files changed (four or five).
-- The checks list shows the pull-request dry run as queued or running. The CI service principal is optional: without its secrets the job skips and stays green.
+- No checks run on the pull request: this repo ships no CI workflow. To check every pull request on its own Lakebase branch automatically, see [docs/SETUP.md, section 8](../docs/SETUP.md#8-optional-add-your-own-pull-request-check).
 
 **If not**
 
@@ -187,6 +187,5 @@ On branch feat-ack ONLY: add acknowledged_by and acknowledged_at to andon.line_s
 - **The check shows a transient SSL error.** Run it again.
 - **Commit & Push fails with 503.** Click it again.
 - **GitHub shows 404.** You are signed in with the wrong account.
-- **The pull-request dry run is red.** If your workspace has an IP access list, GitHub's hosted runners are blocked. That is expected. Chapter 04 explains it.
 
 Next: [04 Review and promote](04_review_and_promote.md).

@@ -60,7 +60,7 @@
   <text class="pnlt" x="1216" y="246">TESTS</text>
   <rect class="doc" x="1220" y="262" width="340" height="104"/><text class="n" x="1236" y="290">tests/</text><text class="d" x="1236" y="312">unit tests, no workspace needed:</text><text class="d" x="1236" y="330">pytest tests -q --ignore=tests/integration</text><text class="d" x="1236" y="348">tests/integration/ needs a throwaway branch</text>
   <text class="pnlt" x="1216" y="404">CI</text>
-  <rect class="doc" x="1220" y="420" width="340" height="86"/><text class="n" x="1236" y="448">.github/workflows/</text><text class="d" x="1236" y="470">pull-request dry run on a ci-pr-N</text><text class="d" x="1236" y="488">Lakebase branch (skipped on forks)</text>
+  <rect class="doc" x="1220" y="420" width="340" height="86"/><text class="n" x="1236" y="448">.agents/</text><text class="d" x="1236" y="470">the same Genie Code skills,</text><text class="d" x="1236" y="488">for local coding agents</text>
 
   <!-- legend -->
   <text x="20" y="718" fill="#434343" font-size="13" font-weight="700">Key:</text>

@@ -2,7 +2,7 @@
 
 **Most people should use the workspace route:** the setup notebooks in `setup/`, as tutorial chapter 01 shows. This file is the CLI reference for the same steps, in the same order: build the original app on dev first, check it, then promote to prod.
 
-This is the one ordered path from an empty Databricks workspace to a running Andon Live. Follow it top to bottom. Every command takes your CLI profile with `-p <profile>` and your catalog with `--catalog <catalog>`. The workspace host is never stored in this repo. After setup, the one-change exercise (a `feat-ack` branch, one migration, a pull request, and the CI dry run) is in the README.
+This is the one ordered path from an empty Databricks workspace to a running Andon Live. Follow it top to bottom. Every command takes your CLI profile with `-p <profile>` and your catalog with `--catalog <catalog>`. The workspace host is never stored in this repo. After setup, the one-change exercise (a `feat-ack` branch, one migration and a pull request) is in the README.
 
 `scripts/setup.sh` runs the automated steps in order and stops at the first failure. Steps that need a person print the exact click path or SQL and stop. Running the script again is safe.
 
@@ -165,41 +165,29 @@ After the agent writes the migration and the app, `scripts/reset_demo.py --check
 
 Keep feature and recovery branches short-lived. Delete them when you are done.
 
-## 8. Pull-request dry run (CI service principal)
+## 8. Optional: add your own pull-request check
 
-The workflow `.github/workflows/pr-dry-run.yml` runs on every pull request. It runs in its **own** Lakebase project, **`andon-live-ci`**, owned by the CI service principal with **zero permissions on `andon-live`**.
+This repo does **not** ship a CI workflow. The tutorial proves each change by hand: the agent applies the migration on the `feat-ack` branch, the tests run there, and you check it (chapter 03). In a real project you would automate that proof so every pull request gets it. This is how you would add it yourself.
 
-### Why CI lives in its own project
+### What it does
 
-Lakebase permissions are scoped to the **project**, not to individual branches:
+On every pull request, a GitHub Actions job creates a throwaway Lakebase branch for that pull request, applies the new migrations to it, runs the tests against it, and comments the result on the pull request. When the pull request closes, the job deletes the branch.
 
-| Action | Required Lakebase ACL | Scope |
-|---|---|---|
-| Create, delete, reset, or update a branch (including branch protection) | `CAN_MANAGE` | Whole project (no branch-level scope) |
-| Generate database credentials / connect to a compute | `CAN_USE` | Whole project |
-| Create a new Lakebase project | `CAN CREATE` | Automatic for every workspace user and service principal |
+### Steps
 
-Because anything with `CAN_MANAGE` on `andon-live` could also alter or unprotect `production`, the isolation boundary is the **project**. The CI service principal gets no permission on `andon-live` and no Unity Catalog access.
+1. **Create a CI service principal** in your workspace (Settings, Identity and access, Service principals) and give it an **OAuth secret** (the service principal's **Secrets** tab). It needs no admin rights.
+2. **Give it its own Lakebase project**, for example `andon-live-ci`, that holds a copy of the schema (`001_init.sql`) and sample data. Do **not** give it any permission on `andon-live`. Lakebase permissions apply to the whole project, not to one branch: anything with `CAN_MANAGE` on `andon-live` could also change or unprotect `production`. Every workspace user and service principal can already create a project of its own.
+3. **Store three repository secrets** in GitHub, under the repository's **Settings, Secrets and variables, Actions**: `DATABRICKS_HOST` (your workspace URL), `DATABRICKS_CLIENT_ID` and `DATABRICKS_CLIENT_SECRET` (the service principal's OAuth values). They are encrypted, only this repository's workflows can read them, and forks and clones do not get them. Never put them in the repo.
+4. **Add a workflow** (`.github/workflows/<name>.yml`) that runs `on: pull_request`:
+   - If the three secrets are empty, print a note and stop (green). Forks have no secrets.
+   - Sign in with the secrets, then create the branch `ci-pr-<number>` from the CI project's base branch with a short time-to-live (for example 4 hours).
+   - Apply the pending migrations to that branch with `src/andon_lakebase/migrate_lib.py`, run `pytest tests/integration` against it, and post one comment with the result.
+   - On `closed`, delete `ci-pr-<number>`. Refuse any other branch name, so the job can never touch `dev` or `production`.
+5. **IP access lists.** If your workspace has an IP access list (Settings, Security), GitHub-hosted runners are blocked: they use changing cloud IP addresses, and the sign-in fails with `Source IP address ... is blocked by Databricks IP ACL`. Add the runners' address ranges to the list, or use a self-hosted runner on an allowed network.
 
-**Visibility note:** Automatic `CAN CREATE` includes viewing projects, listing branches, and viewing branch schemas (so `get_project("projects/andon-live")` succeeds for the CI service principal). With no Postgres role and no `CAN_USE` or `CAN_MANAGE` grant on `andon-live`, it can see the project's metadata and table definitions, like every workspace user, but can't connect or change anything.
+### Clean up
 
-### How the workflow runs
-
-1. `scripts/ci/pr_dry_run.py ensure-base`: creates `andon-live-ci` if missing (Postgres 17, smallest scale-to-zero compute), applies `001_init.sql` only on its default branch, and seeds synthetic data directly from `src/andon_lakebase/synth_data.py` (no Unity Catalog). The base branch stays at `001` for good.
-2. `scripts/ci/pr_dry_run.py run --pr <number>`: creates `ci-pr-<number>` from the base branch (4-hour TTL), applies all pending migrations (`002+`), runs the branch integration tests, and posts or updates one PR comment with the schema diff against the base.
-3. `scripts/ci/pr_dry_run.py delete --pr <number>`: deletes `ci-pr-<number>` when the PR closes (refuses any name that is not `ci-pr-<digits>`).
-
-Create the CI service principal with OAuth M2M and save its values in the repository secrets `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID` and `DATABRICKS_CLIENT_SECRET`. Never put them in the repo. Forks have no secrets, so the workflow skips with a note and stays green.
-
-**IP access lists:** If your workspace enforces an IP access list, GitHub-hosted `ubuntu-latest` runners use dynamic egress IPs that the workspace will reject (`PermissionDenied: Source IP address ... is blocked by Databricks IP ACL`). Use a self-hosted runner on an allowed network or allowlist the runner's egress IPs; without repository secrets, the workflow skips and stays green.
-
-### Cleanup for CI
-
-When you no longer need the pull-request dry run:
-
-1. Delete the `andon-live-ci` Lakebase project (`databricks postgres delete-project projects/andon-live-ci -p <profile>`).
-2. Delete the CI service principal (`databricks service-principals delete <id> -p <profile>`).
-3. Remove the repository secrets `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID` and `DATABRICKS_CLIENT_SECRET` if no other workflow uses them.
+Delete the CI project (`databricks postgres delete-project projects/andon-live-ci --purge -p <profile>`), the CI service principal, and the three repository secrets.
 
 ## 9. Known limits
 
@@ -240,14 +228,9 @@ scripts/warm.sh                       # wake both computes before a session
 
 Run these after the demo, in this order:
 
-1. Delete the feature and recovery branches you created (`feat-*`, `recover-*`, `ci-pr-*`). Never delete `production` or `dev` this way.
-2. Delete the standalone CI Lakebase project (`andon-live-ci`) if you enabled the PR dry run:
-
-   ```
-   databricks postgres delete-project projects/andon-live-ci -p <profile>
-   ```
-
-3. Delete the service principals you created (deployer and CI), once nothing uses them:
+1. Delete the feature and recovery branches you created (`feat-*`, `recover-*`). Never delete `production` or `dev` this way.
+2. If you added your own pull-request check (section 8), clean it up as that section says.
+3. Delete the deployer service principal once nothing uses it:
 
    ```
    databricks service-principals delete <id> -p <profile>

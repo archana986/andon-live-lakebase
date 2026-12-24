@@ -54,7 +54,6 @@ You will meet these identities. Knowing which one does what makes the errors mak
 - **You.** Your Databricks user. You click in the UI and run the setup notebooks.
 - **The deployer service principal, `andon-live-deployer`.** It runs the production migration. You create it once and give yourself the **Use** permission on it.
 - **The app service principals.** Each app and each job has its own. The bundle creates them. The dev app's role has **zero grants on production**, so the dev app cannot write to production.
-- **The CI service principal.** Only for the pull-request dry run. It is optional. Chapter 03 mentions it.
 
 ## The chapters
 
