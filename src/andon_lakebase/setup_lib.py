@@ -469,7 +469,8 @@ def restore_stops(w, br: str, repo_root: Path = None) -> str:
 
 def remove_everything(w, catalog: str, source_schema: str, user: str, repo_root: Path) -> List[str]:
     """Delete what setup made: apps, jobs, synced tables, the Lakebase project, the two schemas, the bundle state,
-    the saved settings. Keeps the Git folder, its Git credential and the deployer service principal."""
+    the saved settings and the two Genie Code skills in your user folder. Keeps the Git folder, its Git credential
+    and the deployer service principal."""
     done = []
     for name in APPS.values():
         try:
@@ -515,7 +516,8 @@ def remove_everything(w, catalog: str, source_schema: str, user: str, repo_root:
             done.append(f"schema {catalog}.{sch}")
         except Exception:  # noqa: BLE001
             pass
-    for path in (f"/Workspace/Users/{user}/.bundle/andon-live", str(Path(repo_root) / ".databricks")):
+    skill_dirs = [f"/Workspace/Users/{user}/.assistant/skills/{sk}" for sk in SKILLS]
+    for path in (f"/Workspace/Users/{user}/.bundle/andon-live", str(Path(repo_root) / ".databricks"), *skill_dirs):
         try:
             w.workspace.delete(path, recursive=True)
             done.append(f"folder {path}")

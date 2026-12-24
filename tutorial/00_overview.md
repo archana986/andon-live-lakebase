@@ -1,6 +1,6 @@
 # Andon Live: tutorial overview
 
-This tutorial walks you through one real change to a small plant-floor app on Databricks. You build it in your own workspace, step by step, with nobody else at your side.
+This tutorial walks you through one real change to a small plant-floor app on Databricks. You build it in your own workspace, step by step.
 
 The change: **a stop must be acknowledged before it can be closed.** Operators raise a line stop from a tablet. Supervisors acknowledge it and then close it on a live board. The database is Lakebase, serverless Postgres that branches like Git.
 
@@ -22,7 +22,7 @@ Slides for the same story are in [docs/deck.pdf](../docs/deck.pdf). They are opt
 
 ## Who it's for
 
-You have this repository and nothing else. You do not need a walkthrough from anyone. Every chapter gives you:
+Every chapter gives you:
 
 - **Do**: the click path or the exact command.
 - **You should see**: the text you should read on the screen.
@@ -42,12 +42,12 @@ Run every command from the root of the repository (the folder that contains `dat
 - A workspace with Lakebase (Autoscaling) enabled, and permission to create a Lakebase project.
 - A Unity Catalog catalog you can create schemas in.
 - Permission to create service principals in the workspace.
-- A GitHub repository for your copy of this code (a fork or a new repository), and a fine-grained GitHub token that can read it.
+- A GitHub repository for your copy of this code (a fork or a new repository). You link GitHub to Databricks in chapter 01.
 - Python 3 with `venv`, and `git`.
 
 Nothing in this tutorial changes real data. All data is synthetic. The source tables come from `notebooks/00_create_source_data.ipynb` with a fixed seed.
 
-## The four identities
+## The three identities
 
 You will meet these identities. Knowing which one does what makes the errors make sense.
 
@@ -64,6 +64,6 @@ You will meet these identities. Knowing which one does what makes the errors mak
 | [03 The agent builds the feature](03_agent_builds_the_feature.md) | Genie Code writes the migration and the app change. Two checkpoints stop it before anything is applied. |
 | [04 Review and promote](04_review_and_promote.md) | Schema diff, pull request, merge, then dev, then production as a service principal. |
 | [05 Recover point in time](05_recover_point_in_time.md) | Break dev on purpose, recover it into a new branch, and point the app at it. |
-| [06 Reset or remove](06_reset_and_cleanup.md) | Put the demo back to its starting state, and clean up what you created. |
+| [06 Reset or remove](06_reset_and_cleanup.md) | Run it again from the start, or remove everything you created. |
 
 To run it in Databricks, import the notebook of the same name from `tutorial/databricks/`.

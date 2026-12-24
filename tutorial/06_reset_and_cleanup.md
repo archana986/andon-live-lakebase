@@ -26,20 +26,7 @@
 
 Prefer the CLI? `scripts/reset-demo.sh --yes`, then `scripts/reset-demo.sh --check` (it also does the GitHub revert).
 
-### R2 Before you present (optional)
-
-**Do**
-
-1. Open both apps a few minutes before you start. The dev compute suspends when idle, and the first request after that takes a few seconds.
-
-Prefer the CLI? `scripts/warm.sh` wakes both computes.
-
-## What the reset touches, and what it never touches
-
-- **Touches:** the feature and recovery branches it finds (everything except `dev` and `production`), migration `002` on both branches, the sample stops (back to 200, six open).
-- **Never touches:** the `dev` and `production` branches themselves, the git history (no force-push), your settings.
-
-### R3 Remove everything
+### R2 Remove everything
 
 **Do**
 
@@ -48,13 +35,14 @@ Prefer the CLI? `scripts/warm.sh` wakes both computes.
 
 **You should see**
 
-- `ok: deleted ...` for both apps, the jobs, the synced tables, the Lakebase project (**purged**, so you can run setup again with the same name), the `andon_live` and source schemas, the deploy state and your saved settings.
+- `ok: deleted ...` for both apps, the jobs, the synced tables and their pipelines, the Lakebase project with all its branches (**purged**, so you can run setup again with the same name), the `andon_live` and source schemas, the deploy state, your saved settings, and the two Genie Code skills in your user folder.
+- What stays, because you made it by hand: the Git folder, its Git credential and the `andon-live-deployer` service principal (step 2). Your GitHub repository and its branches are not touched.
 
 **If not**
 
 - Setup later fails with `A soft-deleted project currently has this resource name`: a project deleted any other way keeps its name for a while. Run `mode` = `remove` again; it purges it.
 
-Prefer the CLI? Delete the apps and jobs, then `databricks postgres delete-project projects/andon-live --purge` after unprotecting `production`.
+Prefer the CLI? `scripts/reset_demo.py --remove <catalog> --profile <profile>` deletes the same list (add `--source-schema <name>` if you changed it). Then, by hand: `databricks repos delete <id> -p <profile>` and `databricks service-principals delete <id> -p <profile>` (`databricks service-principals list -p <profile>` shows the id).
 
 ## Check yourself
 

@@ -439,3 +439,10 @@ def test_learner_check_skips_stage_only_rules():
     assert not s.stage_only("dev", extra)             # extra stops on dev are still a problem
     differ = r.stop_problems({**GOOD, "fingerprint": "x"})[0]
     assert not s.stage_only("production", differ)     # changed seed rows are still a problem
+
+
+def test_remove_everything_also_deletes_the_installed_skills_and_has_a_cli_mode():
+    lib = (ROOT / "src" / "andon_lakebase" / "setup_lib.py").read_text()
+    body = lib.split("def remove_everything", 1)[1].split("\ndef ", 1)[0]
+    assert ".assistant/skills" in body
+    assert '"--remove"' in (ROOT / "scripts" / "reset_demo.py").read_text()
