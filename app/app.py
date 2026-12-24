@@ -66,6 +66,10 @@ class NewStop(BaseModel):
     raised_by: str = Field(default="Operator", max_length=64)
 
 
+class Ack(BaseModel):
+    acknowledged_by: str = Field(default="Supervisor", min_length=1, max_length=64)
+
+
 @app.get("/healthz")
 def healthz():
     return {"ok": True}
@@ -167,7 +171,7 @@ def reasons(conn=Depends(get_conn)):
 def open_stops(conn=Depends(get_conn)):
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT stop_id, station_id, reason_code, raised_by, raised_at, status "
+            "SELECT stop_id, station_id, reason_code, raised_by, raised_at, status, acknowledged_by, acknowledged_at "
             "FROM andon.line_stops WHERE status = 'OPEN' ORDER BY raised_at DESC"
         )
         return cur.fetchall()
@@ -199,17 +203,38 @@ def withdraw_stop(stop_id: int, conn=Depends(get_conn)):
     return {"stop_id": stop_id, "withdrawn": True}
 
 
+@app.post("/api/stops/{stop_id}/ack")
+def ack_stop(stop_id: int, ack: Ack | None = None, conn=Depends(get_conn)):
+    who = (ack or Ack()).acknowledged_by
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE andon.line_stops SET acknowledged_by = %s, acknowledged_at = now() "
+            "WHERE stop_id = %s AND status = 'OPEN' AND acknowledged_at IS NULL "
+            "RETURNING stop_id, status, acknowledged_by, acknowledged_at",
+            (who, stop_id),
+        )
+        row = cur.fetchone()
+    if row is None:
+        raise HTTPException(409, "Only an open, unacknowledged stop can be acknowledged")
+    return row
+
+
 @app.post("/api/stops/{stop_id}/close")
 def close_stop(stop_id: int, conn=Depends(get_conn)):
     with conn.cursor() as cur:
         cur.execute(
             "UPDATE andon.line_stops SET status = 'CLOSED', closed_at = now() "
-            "WHERE stop_id = %s AND status = 'OPEN' "
+            "WHERE stop_id = %s AND status = 'OPEN' AND acknowledged_at IS NOT NULL "
             "RETURNING stop_id, status, closed_at",
             (stop_id,),
         )
         row = cur.fetchone()
+        if row is None:
+            cur.execute("SELECT 1 FROM andon.line_stops WHERE stop_id = %s AND status = 'OPEN'", (stop_id,))
+            still_open = cur.fetchone() is not None
     if row is None:
+        if still_open:
+            raise HTTPException(409, "Acknowledge the stop before closing it")
         raise HTTPException(404, "Open stop not found")
     return row
 
