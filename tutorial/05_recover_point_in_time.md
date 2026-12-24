@@ -89,7 +89,9 @@
 
 **You should see**
 
-- Four branches: `production` (Default, protected), `dev` (parent `production`), `feat-ack` (parent `dev`, with an expiry), and `recover-<hhmm>` (parent `dev`, with an expiration date).
+- Four branches: `production` (Default, protected), `dev` (parent `production`), `feat-ack` (parent `dev`), and `recover-<hhmm>` (parent `dev`). Open `feat-ack` or `recover-<hhmm>` to see its expiry date on the overview.
+
+Prefer the CLI? `databricks postgres list-branches projects/andon-live -p <profile>`.
 
 **If not**
 
@@ -106,6 +108,7 @@
 **You should see**
 
 - **This app is bound to recover-<hhmm>**, **Parent: dev**, and the schema version `002_ack`.
+- Under the added columns and constraints: **Comparison not available (this app cannot read dev)**. That is expected: the app's role has no grants on `dev`.
 - The footer shows the Lakebase branch `recover-<hhmm>`.
 
 **If not**

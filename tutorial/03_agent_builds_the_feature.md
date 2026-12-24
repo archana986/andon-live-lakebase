@@ -24,35 +24,35 @@ On branch feat-ack ONLY: add acknowledged_by and acknowledged_at to andon.line_s
 **You should see**
 
 - Settings show **Actions: Ask first · Approve each tool before it runs.**
-- The new chat starts a plan of 7 steps: install packages and check the Git branch, ensure the Lakebase branch exists, write `migrations/002_ack.sql`, edit `app.py`, `board.html` and add a test, then **CHECKPOINT 1**, then apply and run the test, then **CHECKPOINT 2**.
+- The new chat starts a plan of about six or seven steps: install packages and check the Git branch, ensure the Lakebase branch exists, write `migrations/002_ack.sql`, edit `app.py`, `board.html` and add a test, then **CHECKPOINT 1**, then apply and run the test, then **CHECKPOINT 2**.
 
 **If not**
 
 - The prompt did not paste: click into the input, paste again, then click the Submit arrow.
-- The chat shows an old attempt: start a new chat. Never reuse an old chat with a customer name in it.
+- The chat shows an old attempt: start a new chat. Never reuse an old chat.
 
 ![Genie Code Actions set to Ask first](images/03_agent_builds_the_feature/01.png)
 ![The prompt in a new Genie Code chat](images/03_agent_builds_the_feature/02.png)
-![The plan of 7 steps has started](images/03_agent_builds_the_feature/03.png)
+![The plan has started](images/03_agent_builds_the_feature/03.png)
 
-### 3.1 Watch the agent work, and expect no approval cards
+### 3.1 Watch the agent work, and allow approval cards one at a time
 
 **Do**
 
 1. Watch the plan. The agent checks that the Git folder is on `feat-ack`, reads the Lakebase ledger, writes `migrations/002_ack.sql`, edits `app/app.py` and `app/static/board.html`, and adds tests. It takes about four minutes.
-2. If an approval card appears, read the tool name on it. Click **Allow** only for that one tool. Never click **Always allow**.
+2. Approval cards appear (for example: install packages, check the Git branch, create or reuse the Lakebase branch, a read-only schema check). Read the tool name on each card and click **Allow** for that one tool only. Never choose **Always allow** or **Only auto-approve this chat**: both sit in the **Approval options** menu next to **Allow**.
 
 **You should see**
 
 - Lines such as `Git branch matches.`, `Edited app.py`, `Edited board.html`, and `Created test_ack_on_branch.py`.
-- **In our run, no approval card appeared at any point, even with Ask first.** Several tools ran without one, including the package install and the code runs. That is why the checkpoints are the gate.
+- Each card names one tool. Nothing is applied to Lakebase before checkpoint 1, whatever you allow here.
 
 **If not**
 
 - The agent stops with an error before checkpoint 1: read the message. Do not reply `apply`. Ask it to fix the error, or start again from chapter 02 with the reset in chapter 06.
 
-![A tool running with no approval card](images/03_agent_builds_the_feature/04.png)
-![The agent edits files, with no approval card](images/03_agent_builds_the_feature/05.png)
+![A tool step in the plan](images/03_agent_builds_the_feature/04.png)
+![The agent edits files](images/03_agent_builds_the_feature/05.png)
 
 ### 3.1a CHECKPOINT 1: review the files, click Accept all, reply apply
 
@@ -140,6 +140,8 @@ On branch feat-ack ONLY: add acknowledged_by and acknowledged_at to andon.line_s
 
 1. In the Git dialog, type the commit message `002: acknowledge before close`.
 2. Click **Commit & Push**.
+
+Prefer the CLI? From a clone on `feat-ack`: `git commit -am "002: acknowledge before close" && git push`.
 
 **You should see**
 

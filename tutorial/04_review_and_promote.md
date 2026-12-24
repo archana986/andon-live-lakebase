@@ -47,6 +47,8 @@
 1. On the **Conversation** tab, click **Merge pull request**, then **Confirm merge**.
 2. Leave **Delete branch** alone. Chapter 06 cleans up the feature branches.
 
+Prefer the CLI? `gh pr merge <number> --merge`.
+
 **You should see**
 
 - **Pull request successfully merged and closed.**
@@ -65,6 +67,8 @@
 1. In the workspace, open the Git folder. Open the Git dialog. Click the branch chip `feat-ack`, then choose `main`.
 2. A dialog asks **Switch to the main branch?** Click **Switch branch anyway**.
 3. Click **Pull**. A dialog asks **Proceed with pulling?** Click **Pull anyway**.
+
+Prefer the CLI? `databricks repos update <id> --branch main -p <profile>` switches and pulls in one call.
 
 **You should see**
 
@@ -89,8 +93,8 @@
 
 **You should see**
 
-- **Deploy to dev**, deploying four resources: the dev app and three jobs.
-- **Variable overrides enabled**, then **Deployment complete**.
+- **Deploy to dev**, deploying seven resources, all **Update**: the dev app, three jobs, and the Lakebase project, `dev` branch and endpoint.
+- **Variable overrides enabled**. The output ends `0 created, 0 changed, 0 deleted, 8 unchanged` and **Finished "deploy" on "dev" target successfully**.
 
 **If not**
 
@@ -191,6 +195,8 @@
 
 1. Open the dev app, then the **Branches** tab.
 
+Prefer the CLI? `scripts/reset_demo.py --check-promotion dev --profile <profile>` prints `OK` when the app runs the new code.
+
 **You should see**
 
 - **This app is bound to dev**, **Schema version 002_ack**, and **Parent: production**.
@@ -212,8 +218,8 @@
 
 **You should see**
 
-- **Deploy to prod**, deploying about thirteen resources: the production app, two jobs, two Postgres branches, two endpoints, the project, a role, a snapshot schedule, two synced tables and a schema.
-- **Deployment complete**.
+- **Deploy to prod**, deploying ten resources, all **Update**: the production app, two jobs, the `production` branch and its endpoint, the deployer role, the daily snapshot schedule, two synced tables and the schema.
+- The output ends `0 created, 0 changed, 0 deleted, 13 unchanged` (the count includes permissions), then **Deployment complete**.
 
 **If not**
 

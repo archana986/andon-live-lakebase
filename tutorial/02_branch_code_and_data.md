@@ -21,6 +21,10 @@ The steps are 2.1 to 2.5, then 2.7 and 2.8. Step 2.6 (starting Genie Code) is th
 
 - The Git folder is on another branch: switch it to `main` (chapter 04, step 4.4 explains the two switch and pull dialogs).
 
+Prefer to ask? The Git dialog may show **Did you know? Genie can help with Git**. Click **Try it now**: Genie can create the branch, commit and push, pull, and answer questions about this Git folder's history.
+
+Prefer the CLI? `databricks repos list -p <profile>` shows the Git folder's id. `databricks repos update <id> --branch main -p <profile>` puts it on `main` and pulls.
+
 ![The Git folder in the workspace](images/02_branch_code_and_data/01.png)
 ![Git dialog on main with no changed files](images/02_branch_code_and_data/02.png)
 
@@ -31,6 +35,8 @@ The steps are 2.1 to 2.5, then 2.7 and 2.8. Step 2.6 (starting Genie Code) is th
 1. In the Git dialog, choose **Create Branch**.
 2. Branch name: `feat-ack`. **Based on** must read `Branch: main`.
 3. Create the branch.
+
+Prefer the CLI? Create the branch on GitHub from a clone (`git push origin main:feat-ack`), then `databricks repos update <id> --branch feat-ack -p <profile>`.
 
 **You should see**
 
@@ -107,7 +113,9 @@ Prefer the CLI? The read-only check `scripts/reset_demo.py --check-branch feat-a
 
 **Do**
 
-1. Get the dev app's role. It is the app's service principal client id:
+1. Get the dev app's role. It is the app's service principal id. Go to **Apps**, open `andon-live-dev`, and on **Overview** find **About the app**. Copy the **App ID** (a UUID).
+
+   Prefer the CLI?
 
 ```bash
 databricks apps get andon-live-dev -p <profile> -o json | python3 -c "import json,sys;print(json.load(sys.stdin)['service_principal_client_id'])"
@@ -124,7 +132,7 @@ FROM andon.line_stops;
 
 **You should see**
 
-- One row. `stops` equals the count on `dev` (200 in our reset demo), and **Can the dev app write here?** reads **YES**.
+- One row. `stops` equals the count on `dev` (200 sample stops), and **Can the dev app write here?** reads **YES**.
 
 **If not**
 
@@ -138,7 +146,7 @@ FROM andon.line_stops;
 **Do**
 
 1. In the SQL editor, change the branch to **production**. A banner says **Protected branch**.
-2. Choose your role again. The role picker resets to **Select...** after you switch branch.
+2. If the role picker shows **Select...**, choose your role again.
 3. Click **Run query** in the **Protected Branch** dialog (it warns that you are about to query a protected branch).
 
 **You should see**
@@ -165,6 +173,6 @@ FROM andon.line_stops;
 - **The Lakebase parent is `production`.** The dialog defaults to it. Change it to `dev` before **Create** (2.4).
 - **The SQL editor shows an old query.** Select all and replace the text before you run (2.7).
 - **The query fails with an SSL error.** A dropped connection. Run the query again.
-- **The role picker shows Select...** after you change branch. Pick your role again (2.8).
+- **The role picker shows Select...** after you change branch. Pick your role (2.8).
 
 Next: [03 The agent builds the feature](03_agent_builds_the_feature.md).

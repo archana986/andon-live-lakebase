@@ -14,7 +14,7 @@
 # MAGIC |---|---|
 # MAGIC | `check` | Read only. Says whether the demo is at its starting state (the default) |
 # MAGIC | `reset` | Back to the end of setup, to run the demo again: deletes the feature and recovery branches, undoes `002` on dev and production, puts the 200 sample stops back |
-# MAGIC | `remove` | Deletes everything setup made: both apps, the jobs, the synced tables, the Lakebase project (purged, so you can run setup again), the two schemas, the deploy state, your saved settings. Keeps this Git folder and the deployer service principal |
+# MAGIC | `remove` | Deletes everything setup made: both apps, the jobs, the synced tables, the Lakebase project (purged, so you can run setup again), the two schemas, the deploy state, your saved settings, the two Genie Code skills in your user folder. Keeps this Git folder, its Git credential and the deployer service principal. CLI: `scripts/reset_demo.py --remove <catalog> --profile <profile>` |
 # MAGIC
 # MAGIC **Before `reset`** (the code part, in GitHub and the Git folder): on GitHub, open the merged `feat-ack` pull request and click **Revert**, merge the revert, and delete the `feat-ack` branch. Then in this Git folder switch to `main` and **Pull**.
 # MAGIC

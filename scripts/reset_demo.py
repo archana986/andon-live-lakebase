@@ -860,6 +860,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     mode.add_argument("--warm", action="store_true", help="wake both Lakebase computes")
     mode.add_argument("--check-branch", metavar="NAME", help="read-only: the Git folder's feat-NAME must equal main")
     mode.add_argument("--check-promotion", metavar="TARGET", choices=sorted(TARGETS), help="read-only: the app must run code from after the last bundle deploy")
+    mode.add_argument("--remove", metavar="CATALOG", help="delete everything setup made (same as setup/06 mode=remove); pass your catalog")
+    ap.add_argument("--source-schema", default="andon_demo", help="with --remove: the source schema (default andon_demo)")
     mode.add_argument("--check-feature", metavar="NAME", help="read-only: the feature branch has the new migration's columns; dev and production do not")
     args = ap.parse_args(argv)
     try:
@@ -871,6 +873,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     if args.warm:
         warm(ctx)
+        return 0
+    if args.remove:
+        from andon_lakebase import setup_lib
+
+        for item in setup_lib.remove_everything(ctx.w, args.remove, args.source_schema, ctx.me, ROOT):
+            print(f"ok: deleted {item}")
+        print("Removed. Still yours to delete by hand: the Git folder, its Git credential, the andon-live-deployer service principal.")
         return 0
     if args.check:
         return run_check(ctx, include_promotion=True, include_skills=True)
